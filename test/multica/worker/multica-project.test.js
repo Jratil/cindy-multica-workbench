@@ -183,7 +183,9 @@ gitTest('a new worktree starts at the inspected commit and leaves pending edits,
 gitTest('a new worktree has everything as it was committed, and packed branches and the settings stay as they are', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
-  const { directory, destination, worktreeBranch, fixture, create } = c, packed = path.join(directory, '.git', 'packed-refs');
+  const { tmp, directory, destination, worktreeBranch, fixture, create } = c, packed = path.join(directory, '.git', 'packed-refs');
+  // On Windows the worker takes files out with the line endings their owner has set. The Git of the test goes by the same word.
+  if (windows) await fs.writeFile(path.join(tmp, '.gitconfig'), '[core]\n\tautocrlf = true\n');
   if (mac) {
     await fs.writeFile(path.join(directory, 'run.sh'), '#!/bin/sh\n', { mode: 0o755 });
     await fs.symlink('demo.txt', path.join(directory, 'link'));
@@ -200,7 +202,10 @@ gitTest('a new worktree has everything as it was committed, and packed branches 
   assert.deepEqual(await create({ head }), { ok: true, branch: worktreeBranch, head, clean: true });
   assert.deepEqual(kept, [false, true], 'the branch is made first, and nothing may write to it while the files come');
   assert.deepEqual([fixture('-C', destination, 'status', '--porcelain'), fixture('-C', destination, 'ls-files'), fixture('rev-parse', worktreeBranch)], ['', fixture('ls-files'), head]);
-  assert.equal(await fs.readFile(path.join(destination, 'deep', 'er', 'note.txt'), 'utf8'), 'below');
+  // A status believes what Git noted of the files when it wrote them, so what is in each of them is compared with the commit.
+  const files = ['.gitignore', 'deep/er/note.txt', 'demo.txt', ...(mac ? ['run.sh'] : [])];
+  assert.equal(fixture('-C', destination, 'hash-object', ...files), fixture('rev-parse', ...files.map(file => 'HEAD:' + file)));
+  assert.equal(await fs.readFile(path.join(destination, '.gitignore'), 'utf8'), windows ? 'scratch\r\n' : 'scratch\n');
   if (mac) assert.deepEqual([(await fs.stat(path.join(destination, 'run.sh'))).mode & 0o100, await fs.readlink(path.join(destination, 'link'))], [0o100, 'demo.txt']);
   // Nothing else of the repository was written to: the one new thing in it is the folder of its worktrees.
   const after = (await fs.readdir(path.dirname(packed))).filter(name => name !== 'worktrees').sort().join();
