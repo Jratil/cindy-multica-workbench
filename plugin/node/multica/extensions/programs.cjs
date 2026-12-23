@@ -3,9 +3,10 @@
 // Where the program an extension names is on this computer: in the folders people install their own tools in, never by PATH.
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { system } = require('../../system/index.cjs');
 const { inspectProgram } = require('../../shared/executable.cjs');
 
-const places = home => [path.join(home, '.multica', 'bin'), path.join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin'];
+const places = home => system.folders(home).map(([, folder]) => folder);
 
 // The first folder that has the program decides, as in a shell. A link is followed, and the file it leads to is checked and
 // run: `executable`, only there when it passed. `location` is where it was found, for the owner to read.
@@ -17,7 +18,7 @@ async function findProgram(name, { home, inspect = inspectProgram, folders = pla
       executable = await fs.realpath(found);
       if (!(await fs.stat(executable)).isFile()) continue;
     } catch { continue; }
-    const location = found.startsWith(home + '/') ? '~' + found.slice(home.length) : found;
+    const location = system.shown(found, home);
     try { await inspect(executable); }
     catch { return { state: 'unsupported', location }; }
     return { state: 'ok', location, executable };

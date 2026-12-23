@@ -13,13 +13,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
+        # The oldest one that is supported, and the one inside Cindy.
+        node: [22, 24]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       - run: npm test
-      - if: runner.os == 'Windows' && !cancelled()
-        run: node dev/windows-facts.mjs

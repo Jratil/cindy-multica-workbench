@@ -11,7 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import handlerModule from '../../../plugin/node/multica/extensions/handler.cjs';
 import box from '../../../plugin/node/multica/extensions/box.cjs';
-import { compile, listening, network, withCompiler } from './fixtures/extension.js';
+import { network } from './fixtures/extension.js';
+import { compile, inSandbox, listening } from './fixtures/native.js';
 
 const { createExtensionHandler } = handlerModule;
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -22,7 +23,7 @@ const refused = (reply, error) => assert.deepEqual(reply, { ok: false, error });
 let home, folder, other, program;
 // One home for all: a new copy of a program is looked over by the system before it first starts.
 before(async () => {
-  if (withCompiler.skip) return;
+  if (inSandbox.skip) return;
   home = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'sample-extension-')));
   folder = path.join(home, '.devtool');
   other = path.join(home, '.other');
@@ -46,7 +47,7 @@ async function lines(steps, options) {
   return { ...reply, lines: reply.text.split('\n') };
 }
 
-test('a declared address is reached both ways, every other one is refused and listed', withCompiler, async (t) => {
+test('a declared address is reached both ways, every other one is refused and listed', inSandbox, async (t) => {
   const web = await listening(t, http.createServer((request, response) => {
     if (request.url !== '/moved') return response.end(`${request.method} ${request.url} for ${request.headers.host}`);
     response.writeHead(302, { location: 'http://elsewhere.example.test/', 'content-length': 0 });
@@ -65,7 +66,7 @@ test('a declared address is reached both ways, every other one is refused and li
   assert.deepEqual(through.asked, ['plain.example.test', 'gateway.example.test', 'plain.example.test', 'inside.example.test']);
 });
 
-test('without declared addresses there is no network at all', withCompiler, async (t) => {
+test('without declared addresses there is no network at all', inSandbox, async (t) => {
   const web = await listening(t, http.createServer((request, response) => response.end('in')));
   const reply = await lines([['ask', 'GET', 'http://plain.example.test/'], ['ask', 'CONNECT', 'gateway.example.test:443'], ['dial', '127.0.0.1', web], ['dial', '192.0.2.10', 443],
     ['unix', '/private/var/run/mDNSResponder']], { net: { resolve: () => assert.fail('nothing to look up'), connect: () => assert.fail('nothing to connect to') } });
@@ -73,7 +74,7 @@ test('without declared addresses there is no network at all', withCompiler, asyn
   assert.deepEqual(reply.refused, []);
 });
 
-test('a program reads and writes in its own folder and nowhere else', withCompiler, async () => {
+test('a program reads and writes in its own folder and nowhere else', inSandbox, async () => {
   const own = name => path.join(folder, name), outside = path.join(other, 'login');
   const reply = await lines([['read', own('login')], ['write', own('new')], ['rename', own('new'), own('renewed')], ['read', own('renewed')], ['mkdir', own('deeper')], ['write', own('deeper/x')],
     ['read', outside], ['write', outside], ['write', path.join(other, 'new')], ['remove', outside], ['names', other],
@@ -88,7 +89,7 @@ test('a program reads and writes in its own folder and nowhere else', withCompil
   assert.deepEqual((await fs.readdir(folder)).sort(), ['deeper', 'link', 'login', 'renewed']);
 });
 
-test('the folders above its own show it their names, and none when it has no folder', withCompiler, async () => {
+test('the folders above its own show it their names, and none when it has no folder', inSandbox, async () => {
   const seen = await lines([['names', home], ['names', '/']]);
   assert.deepEqual(seen.lines[0].split(' ').sort(), ['.devtool', '.local', '.other', 'ok']);
   assert.match(seen.lines[1], /^ok .*\bUsers\b/);
@@ -96,7 +97,7 @@ test('the folders above its own show it their names, and none when it has no fol
   assert.deepEqual(without.lines, Array(4).fill('not permitted'));
 });
 
-test('its folder may be made, but is never a file or a link and never moved, and a program in there is never replaced', withCompiler, async () => {
+test('its folder may be made, but is never a file or a link and never moved, and a program in there is never replaced', inSandbox, async () => {
   const made = path.join(home, '.fresh'), inside = path.join(made, 'bin', 'devtool');
   const options = { folder: '~/.fresh' };
   assert.deepEqual((await lines([['write', made], ['symlink', other, made], ['link', program, made], ['mkdir', made], ['write', path.join(made, 'x')], ['remove', path.join(made, 'x')],
@@ -111,7 +112,7 @@ test('its folder may be made, but is never a file or a link and never moved, and
   assert.deepEqual(reply.lines, ['ok', 'ok written', ...Array(5).fill('not permitted')]);
 });
 
-test('private folders, links and anything that is no folder of the owner are refused', withCompiler, async (t) => {
+test('private folders, links and anything that is no folder of the owner are refused', inSandbox, async (t) => {
   for (const name of ['~/.ssh', '~/.SSH', '~/.aws', '~/.config', '~/.multica', '~/.Local', '~/.cindy', '~/.oh-my-zsh', '~', '~/', '~/.', '~/..', '~/devtool', '~/.devtool/x', '~/.devtool/../.ssh',
     '/Users/sample/.devtool', '.devtool', '~root/.x', '~/.dev tool', '~/.devtool\n', undefined, null, 1]) {
     refused(await run(['say', 'x'], { folder: name }), 'INVALID_PARAMS');
@@ -127,12 +128,12 @@ test('private folders, links and anything that is no folder of the owner are ref
   refused(await run(['say', 'x']), 'INVALID_PARAMS');
 });
 
-test('no other program is started, not even another copy of its own', withCompiler, async () => {
+test('no other program is started, not even another copy of its own', inSandbox, async () => {
   const reply = await lines([['fork'], ['spawn', program], ['spawn', '/bin/ls'], ['exec', '/bin/ls'], ['exec', '/bin/sh']]);
   assert.deepEqual(reply.lines, Array(5).fill('not permitted'));
 });
 
-test('arguments and environment of other processes stay closed', withCompiler, async (t) => {
+test('arguments and environment of other processes stay closed', inSandbox, async (t) => {
   // Not a system program: the system hides the environment of its own from everybody.
   const secret = spawn(program, ['do', 'sleep', '20000'], { env: { SAMPLE_TOKEN: 'in the environment' }, stdio: 'ignore' });
   t.after(() => secret.kill('SIGKILL'));
@@ -140,7 +141,7 @@ test('arguments and environment of other processes stay closed', withCompiler, a
   assert.deepEqual((await lines([['process', secret.pid], ['process', process.pid], ['processes']])).lines, Array(3).fill('not permitted'));
 });
 
-test('services of the computer are closed, the trust service opens for an encrypted address only', withCompiler, async () => {
+test('services of the computer are closed, the trust service opens for an encrypted address only', inSandbox, async () => {
   // The keychain, the clipboard, starting apps, downloads in the background and names on the network.
   const closed = ['com.apple.SecurityServer', 'com.apple.securityd.xpc', 'com.apple.pasteboard.1', 'com.apple.coreservices.launchservicesd', 'com.apple.nsurlsessiond', 'com.apple.dnssd.service'];
   const trust = ['com.apple.trustd', 'com.apple.trustd.agent'];
@@ -152,7 +153,7 @@ test('services of the computer are closed, the trust service opens for an encryp
   assert.ok(open.slice(closed.length).every(line => line !== 'not permitted'));
 });
 
-test('a service that comes with a system framework sends no request for a program in the sandbox', withCompiler, async (t) => {
+test('a service that comes with a system framework sends no request for a program in the sandbox', inSandbox, async (t) => {
   // Without this service the test would pass and prove nothing.
   const bundle = '/System/Library/Frameworks/Security.framework/Versions/A/XPCServices/XPCTimeStampingService.xpc';
   await fs.access(bundle).catch(() => t.diagnostic('this macOS has no such service any more, another one is needed here'));
@@ -168,7 +169,7 @@ test('a service that comes with a system framework sends no request for a progra
   assert.equal(requests, 0);
 });
 
-test('the environment holds what a program needs and nothing of the worker', withCompiler, async (t) => {
+test('the environment holds what a program needs and nothing of the worker', inSandbox, async (t) => {
   process.env.BOARD_SAMPLE_TOKEN = 'secret';
   t.after(() => { delete process.env.BOARD_SAMPLE_TOKEN; });
   // The answer is masked before it is shown, so the raw output is looked at here.
@@ -185,12 +186,12 @@ test('the environment holds what a program needs and nothing of the worker', wit
   assert.equal(encrypted, open.replace('HTTP_', 'HTTPS_'));
 });
 
-test('arguments arrive one by one, never through a shell', withCompiler, async () => {
+test('arguments arrive one by one, never through a shell', inSandbox, async () => {
   const reply = await run(['args', 'two words', '$HOME', '`id`', '; ls', '--flag=a "b"', '', '*', '任务']);
   assert.equal(reply.text, '[two words][$HOME][`id`][; ls][--flag=a "b"][][*][任务]');
 });
 
-test('a program that takes too long is ended', withCompiler, async () => {
+test('a program that takes too long is ended', inSandbox, async () => {
   const note = path.join(folder, 'pid');
   const started = Date.now();
   refused(await run(['pid', note, 'sleep', 30000], { timeoutMs: 700 }), 'TIMEOUT');
@@ -199,7 +200,7 @@ test('a program that takes too long is ended', withCompiler, async () => {
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });
 
-test('output is limited, and answers are told from text', withCompiler, async () => {
+test('output is limited, and answers are told from text', inSandbox, async () => {
   refused(await run(['flood', 'out', 700 * 1024 + 1]), 'TOO_LARGE');
   refused(await run(['flood', 'err', 9 * 1024 * 1024]), 'TOO_LARGE');
   const full = await run(['flood', 'out', 700 * 1024]);
@@ -214,7 +215,7 @@ test('output is limited, and answers are told from text', withCompiler, async ()
   assert.deepEqual([crashed.ok, crashed.code, crashed.message], [true, -1, 'going down']);
 });
 
-test('a program that cannot run in the sandbox is told from one that is missing', withCompiler, async () => {
+test('a program that cannot run in the sandbox is told from one that is missing', inSandbox, async () => {
   refused(await run(['say', 'x'], { command: 'devtool-absent' }), 'PROGRAM_MISSING');
   await fs.writeFile(path.join(home, '.local', 'bin', 'devtool-script'), '#!/bin/sh\necho hello\n' + '#'.repeat(80), { mode: 0o755 });
   refused(await run(['say', 'x'], { command: 'devtool-script' }), 'PROGRAM_UNSUPPORTED');

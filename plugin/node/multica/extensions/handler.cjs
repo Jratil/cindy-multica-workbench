@@ -6,6 +6,7 @@
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const { system } = require('../../system/index.cjs');
 const { check, unsafe } = require('../board/records.cjs');
 const { runBoxed } = require('./box.cjs');
 const { readFiles } = require('./files.cjs');
@@ -88,8 +89,9 @@ function inLine(handle, now) {
   };
 }
 
-// Tests put a home folder, a run and a check of programs of their own in place of these.
-function createExtensionHandler({ home = os.homedir(), run = runBoxed, inspect, now = Date.now, platform = process.platform } = {}) {
+// Tests put a home folder, a run and a check of programs of their own in place of these. `boxed`: whether the system can
+// shut a program in. Otherwise no file is read and no program looked for.
+function createExtensionHandler({ home = os.homedir(), run = runBoxed, inspect, now = Date.now, boxed = !!system?.box } = {}) {
   const methods = {
     async files(at, { directories }) {
       return { files: await readFiles([...directories, path.join(at, '.multica', 'extensions')], REPLY - 1024) };
@@ -114,7 +116,7 @@ function createExtensionHandler({ home = os.homedir(), run = runBoxed, inspect, 
   };
   async function handle(method, params) {
     try {
-      check(platform === 'darwin' && typeof method === 'string' && method.startsWith('extension/'), 'UNSUPPORTED');
+      check(boxed && typeof method === 'string' && method.startsWith('extension/'), 'UNSUPPORTED');
       const name = method.slice('extension/'.length);
       validate(name, params);
       const reply = { ok: true, ...await methods[name](await fs.realpath(home), params) };

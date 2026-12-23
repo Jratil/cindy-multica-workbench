@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { createHandler, serialize } from '../../../plugin/node/multica/handler.cjs';
+import { system } from '../../../plugin/node/system/index.cjs';
+import { image, mac, temporary } from './fixtures/native.js';
 
 const directory = '/trusted/example cli', fingerprint = '1'.repeat(64);
 const binary = { directory, fingerprint };
@@ -484,18 +485,9 @@ test('wrong owners, unknown pages, mixed output and duplicate JSON keys are reje
   }
 });
 
-test('static inspection rejects wrappers, links and writable binaries and notices replacements during probe', {
-  skip: process.platform !== 'darwin',
-}, async t => {
-  const base = await fs.realpath(os.tmpdir());
-  const dir = await fs.mkdtemp(path.join(base, 'work sample '));
-  t.after(() => fs.rm(dir, { force: true, recursive: true }));
-  const file = path.join(dir, 'multica');
-  // A non-runnable Mach-O header for the file checks only. The program is never executed.
-  const image = Buffer.alloc(80);
-  image.writeUInt32LE(0xfeedfacf, 0);
-  image.writeUInt32LE(process.arch === 'arm64' ? 0x0100000c : 0x01000007, 4);
-  image.writeUInt32LE(2, 12);
+test('static inspection rejects wrappers, links and writable binaries and notices replacements during probe', async t => {
+  const dir = await temporary(t, 'work sample ');
+  const file = path.join(dir, system.program), bytes = image();
   let calls = 0;
   const handler = createHandler({
     runProgram: async () => {
@@ -507,12 +499,18 @@ test('static inspection rejects wrappers, links and writable binaries and notice
   const inspect = () => handler('multica/inspect', { directory: dir });
   await fs.writeFile(file, '#!/bin/sh\n' + ' '.repeat(64), { mode: 0o700 });
   reject(await inspect(), 'UNTRUSTED_BINARY');
-  await fs.writeFile(file, image);
-  await fs.chmod(file, 0o722);
+  await fs.writeFile(file, bytes);
+  // Windows does not say who else may write to a file.
+  if (mac) {
+    await fs.chmod(file, 0o722);
+    reject(await inspect(), 'UNTRUSTED_BINARY');
+    await fs.chmod(file, 0o700);
+  }
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  assert.deepEqual(await inspect(), { ok: true, file: system.program, fingerprint: hash });
+  await fs.link(file, path.join(dir, 'second name'));
   reject(await inspect(), 'UNTRUSTED_BINARY');
-  await fs.chmod(file, 0o700);
-  const hash = createHash('sha256').update(image).digest('hex');
-  assert.deepEqual(await inspect(), { ok: true, file: 'multica', fingerprint: hash });
+  await fs.rm(path.join(dir, 'second name'));
   assert.equal(calls, 0);
   reject(await handler('multica/probe', { directory: dir, fingerprint }), 'CLI_CHANGED');
   assert.equal(calls, 0);

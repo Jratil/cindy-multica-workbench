@@ -2,27 +2,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { addresses, profiles, locate, detectAddresses } from '../../../plugin/node/multica/cli/locations.cjs';
 import { profileFile, runProgram } from '../../../plugin/node/shared/isolation.cjs';
+import { mac, temporary } from './fixtures/native.js';
 
-const mac = { skip: process.platform !== 'darwin' };
 const web = 'https://board.example.org', api = 'https://api.example.org:8443';
-const homeIn = async t => {
-  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'sample-locations-')));
-  t.after(() => fs.rm(dir, { recursive: true, force: true }));
-  return dir;
-};
 
 test('location lookup inspects only the fixed candidates, skipping untrusted or absent binaries', async () => {
-  const seen = [];
+  const seen = [], own = ['.multica', '.local'].map(name => path.join('/fixture', name, 'bin'));
   const found = await locate(async dir => {
     seen.push(dir);
-    if (dir === '/fixture/.multica/bin') return { fingerprint: 'a'.repeat(64), executable: 'private' };
+    if (dir === own[0]) return { fingerprint: 'a'.repeat(64), executable: 'private' };
     throw Error('untrusted');
   }, '/fixture');
-  assert.deepEqual(seen, ['/fixture/.multica/bin', '/fixture/.local/bin', '/opt/homebrew/bin', '/usr/local/bin']);
+  assert.deepEqual(seen, [...own, ...(mac ? ['/opt/homebrew/bin', '/usr/local/bin'] : [])]);
   assert.deepEqual(found, [{ slot: 'multica', directory: seen[0], fingerprint: 'a'.repeat(64) }]);
   assert.deepEqual(await locate(async () => { throw Error('missing'); }, '/fixture'), []);
 });
@@ -40,8 +34,8 @@ test('only exact HTTP(S) origin fields using HTTPS, never credentials, options o
   assert.throws(() => addresses('{"web_url":"a","web_url":"b"}'));
 });
 
-test('default and named configuration metadata stay separate, excluding siblings and symlinks', mac, async t => {
-  const home = await homeIn(t);
+test('default and named configuration metadata stay separate, excluding siblings and symlinks', async t => {
+  const home = await temporary(t, 'sample-locations-');
   const root = path.join(home, '.multica');
   const dir = path.join(root, 'profiles');
   const add = async d => {
@@ -65,7 +59,7 @@ test('default and named configuration metadata stay separate, excluding siblings
   await assert.rejects(profileFile(home, null, {}), { code:'AUTH_REQUIRED' });
 });
 
-test('the offline config mode refuses every other command, injected tail and mismatched scope', mac, async () => {
+test('the offline config mode refuses every other command, injected tail and mismatched scope', async () => {
   for (const [profile, args] of [[null, ['auth','status']], [null, ['config','set']], [null, ['config','show','--debug']],
     [null, ['--profile','x','config','show']], ['named',['config','show']], ['named',['--profile','other','config','show']]]) {
     await assert.rejects(runProgram({ executable:'/unavailable', args, session:{}, profile, localConfig:true }), {code:'INVALID_PARAMS'});

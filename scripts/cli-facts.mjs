@@ -4,15 +4,17 @@
 //
 //   node scripts/cli-facts.mjs <folder with the multica program> [file to write]
 //
-// The program runs in the worker's own sandbox, with --help and --version only: no network, no account.
+// The program runs the way the worker runs it, on macOS in its sandbox, with --help and --version only: no network, no account.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { walk, LIMITS } = require('../plugin/node/multica/cli/scan.cjs');
 const { runProgram } = require('../plugin/node/shared/isolation.cjs');
+const { system } = require('../plugin/node/system/index.cjs');
 
 export const FILE = path.resolve(import.meta.dirname, '..', 'test', 'multica', 'worker', 'fixtures', 'official-cli.json');
 // The first start of a program that was just unpacked can take seconds.
@@ -22,7 +24,7 @@ const REPEATABLE = /\brepeat(?:able|ed)\b|\b(?:multiple|several) times\b|\bmore 
 
 /** The program of a folder, run as the scan does. */
 export function programIn(folder) {
-  const executable = path.resolve(folder, 'multica');
+  const executable = path.resolve(folder, system.program);
   return (args, timeoutMs, maxBytes) => runProgram({ executable, args, timeoutMs, maxBytes });
 }
 
@@ -103,7 +105,7 @@ export function writeRecord(facts, file = FILE) {
   return `multica ${facts.version}: ${Object.keys(facts.commands).length - 1} commands in ${path.relative(process.cwd(), path.resolve(file))}`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [folder, file] = process.argv.slice(2);
   if (!folder) throw new Error('usage: node scripts/cli-facts.mjs <folder with the multica program> [file to write]');
   console.log(writeRecord(collect(await scan(programIn(folder))), file));

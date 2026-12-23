@@ -3,13 +3,14 @@
 //   node scripts/cli-changes.mjs <folder with the new program> [--write] [--record <file>]
 //
 // The program is compared with the recorded facts (cli-facts.mjs). --write records the new ones afterwards, --record names
-// another record than the one of the tests. It runs in the worker's sandbox, with --help and --version only. A name the help
+// another record than the one of the tests. It runs the way the worker runs it, with --help and --version only. A name the help
 // no longer lists is asked for once more: a deprecated one still answers and names what replaces it, an alias answers with
 // its new name.
 
 import path from 'node:path';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { collect, commandsOf, programIn, readRecord, scan, standIn, writeRecord, FILE } from './cli-facts.mjs';
 
 const require = createRequire(import.meta.url);
@@ -265,7 +266,7 @@ export function report(found, { written = false } = {}) {
   return out.join('\n') + '\n';
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2), at = args.indexOf('--record');
   const [file = FILE] = at < 0 ? [] : args.splice(at, 2).slice(1), written = args.includes('--write');
   const [folder, ...rest] = args.filter((arg) => arg !== '--write');

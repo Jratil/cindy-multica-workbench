@@ -9,7 +9,7 @@ const BYTES = 16 * 1024 * 1024;
 // reading again tells.
 const CERTAIN = ['REFUSED', 'CHANGED', 'TAKEN', 'NOT_ALLOWED', 'GONE', 'BUSY', 'CLI_UNSUPPORTED'];
 // Thrown before the program was started.
-const NOT_STARTED = ['UNSUPPORTED', 'INVALID_PARAMS'];
+const NOT_STARTED = ['UNSUPPORTED', 'INVALID_PARAMS', 'LINE_TOO_LONG'];
 
 // The program's own refusal of what it was given: `--until must be in the future`, or `--until: "x" is not a time`.
 const PROGRAM = new RegExp('^(?:error:\\s*)?(' + ['--[a-z0-9-]+ (?:is|are|must|cannot|can|needs?|requires?|and|path)', 'no fields to update',

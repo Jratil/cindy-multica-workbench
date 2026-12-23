@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { leanScript, leanStyle } from './lean.mjs';
 import { LOGIC_MODULES, PAGE_MODULES, STYLES } from './parts.mjs';
 
@@ -100,7 +101,7 @@ export function outputs() {
   ]);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [file, content] of outputs()) {
     fs.writeFileSync(path.join(root, file), content);
     console.log('built', file, Buffer.byteLength(content));

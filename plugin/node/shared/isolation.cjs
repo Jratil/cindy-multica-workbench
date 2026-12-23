@@ -1,14 +1,15 @@
 'use strict';
 
-// Runs one command of the CLI in the system sandbox, which lets it read one sign-in file and reach one server.
-const { spawn } = require('node:child_process');
+// Runs one command of the CLI, which reads one sign-in file and reaches one server. How far the system holds it to that is
+// in ../system: macOS shuts it in, Windows does not. Either way an answer only counts when the command took the way that is
+// open for it.
 const { randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
 const { TextDecoder } = require('node:util');
+const { system } = require('../system/index.cjs');
 
 function failure(code) {
   return Object.assign(new Error(code), { code });
@@ -24,9 +25,9 @@ async function profileFile(home, profile, session) {
     path.join(home, '.multica', 'profiles', profile, 'config.json');
   let stat;
   try {
-    if (await fs.realpath(file) !== file) throw failure('AUTH_REQUIRED');
+    if (!system.same(await fs.realpath(file), file)) throw failure('AUTH_REQUIRED');
     stat = await fs.lstat(file, { bigint: true });
-    if (!stat.isFile() || stat.uid !== BigInt(process.getuid()) || (stat.mode & 0o022n) || stat.nlink !== 1n) throw failure('AUTH_REQUIRED');
+    if (!stat.isFile() || system.foreign(stat) || stat.nlink !== 1n) throw failure('AUTH_REQUIRED');
   } catch {
     throw failure('AUTH_REQUIRED');
   }
@@ -97,28 +98,8 @@ async function openGate(api) {
 // `raw` is for the command page and the areas, which want the program's own words: output that is too long is cut instead
 // of failing the run, and a command that never contacts the server is fine. A refused destination still fails.
 function launch(executable, args, timeoutMs, maxBytes, home, config, gate, stdin, raw = false) {
-  // Other processes keep their arguments and environment to themselves: tokens are passed around in both.
-  // Services of apps and frameworks run outside this sandbox: one of them would send a request for a program
-  // that may not send any itself.
-  // Names go in as parameters, never into the text. There is no way to run without the sandbox, not even for --help.
-  const policy = `(version 1)(deny default)(import "system.sb")
-    (deny network*)(deny file-write*)(deny process-fork)
-    (allow file-read-metadata sysctl-read)
-    (deny process-info*)(allow process-info* (target self))
-    (deny sysctl-read (sysctl-name-prefix "kern.proc.") (sysctl-name-prefix "kern.procargs"))
-    (allow signal (target self))
-    (deny mach-lookup (xpc-service-name-prefix ""))
-    (allow process-exec file-read* file-map-executable (literal (param "PROGRAM")))
-    ${config ? '(allow file-read-data (literal (param "PROFILE")))' : ''}
-    ${gate ? `(allow network-outbound (remote tcp "localhost:${gate.localPort}"))
-    (allow mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent"))` : ''}`;
-  const env = { HOME: config ? home : '/var/empty', PATH: '/usr/bin:/bin', LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', NO_COLOR: '1' };
-  const options = ['-D', 'PROGRAM=' + executable];
-  if (config) options.push('-D', 'PROFILE=' + config);
-  if (gate) env.HTTPS_PROXY = gate.proxy;
-  const command = [...options, '-p', policy, executable, ...args];
   return new Promise((resolve, reject) => {
-    const p = spawn('/usr/bin/sandbox-exec', command, { cwd: '/', env, shell: false, stdio: [stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+    const { child: p, ended, end } = system.start({ executable, args, config, home, gate, input: stdin !== undefined });
     const stdout = [];
     const stderr = [];
     let out = 0;
@@ -127,7 +108,7 @@ function launch(executable, args, timeoutMs, maxBytes, home, config, gate, stdin
     function stop(code) {
       if (stopped) return;
       stopped = code;
-      p.kill('SIGKILL');
+      end();
     }
     const timer = setTimeout(() => stop('TIMEOUT'), timeoutMs);
     if (stdin !== undefined) {
@@ -154,8 +135,7 @@ function launch(executable, args, timeoutMs, maxBytes, home, config, gate, stdin
       if (err > (gate ? 32768 : maxBytes)) stop('SCHEMA_UNKNOWN');
       else stderr.push(chunk);
     });
-    p.on('error', () => { clearTimeout(timer); reject(failure('UNSUPPORTED')); });
-    p.once('close', (code, signal) => {
+    ended.then(({ code, signal }) => {
       clearTimeout(timer);
       if (stopped) return reject(failure(stopped));
       if (raw) {
@@ -171,7 +151,7 @@ function launch(executable, args, timeoutMs, maxBytes, home, config, gate, stdin
         const utf8 = new TextDecoder('utf-8', { fatal: true });
         resolve({ code, stdout: utf8.decode(Buffer.concat(stdout)), stderr: utf8.decode(Buffer.concat(stderr)) });
       } catch { reject(failure('SCHEMA_UNKNOWN')); }
-    });
+    }, () => { clearTimeout(timer); reject(failure('UNSUPPORTED')); });
   });
 }
 
@@ -188,7 +168,7 @@ function stdinCommand(args, profile) {
 }
 
 async function runProgram({ executable, args, api, profile, session, stdin, localConfig = false, raw = false, timeoutMs = 10000, maxBytes = 4 * 1024 * 1024 }) {
-  if (process.platform !== 'darwin') throw failure('UNSUPPORTED');
+  if (!system) throw failure('UNSUPPORTED');
   if (!path.isAbsolute(executable) || !Array.isArray(args) || !args.every((s) => typeof s === 'string' && !s.includes('\0'))) throw failure('INVALID_PARAMS');
   if (stdin !== undefined && (!api || localConfig || typeof stdin !== 'string' || !stdinCommand(args, profile))) {
     throw failure('INVALID_PARAMS');
@@ -203,7 +183,7 @@ async function runProgram({ executable, args, api, profile, session, stdin, loca
       args.slice(offset).some(a => a === '--profile' || a.startsWith('--profile='))) throw failure('INVALID_PARAMS');
   if (localConfig && (api !== undefined || args.length !== offset + 2 ||
       args[offset] !== 'config' || args[offset + 1] !== 'show')) throw failure('INVALID_PARAMS');
-  const home = await fs.realpath(os.homedir());
+  const home = await fs.realpath(await system.home());
   const config = await profileFile(home, profile, session);
   // The address lookup runs without any network.
   const gate = localConfig ? null : await openGate(api);

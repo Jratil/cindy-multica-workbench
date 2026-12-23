@@ -4,21 +4,15 @@
 // PATH is asked, and no request names one.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const os = require('node:os');
+const { system } = require('../../system/index.cjs');
 const { decode, origin, unstyle } = require('../board/records.cjs');
 const { profileFile } = require('../../shared/isolation.cjs');
 
 const LIMIT = 24;
 
-async function locate(inspect, home = os.homedir()) {
+async function locate(inspect, home) {
   const found = [];
-  const locations = [
-    ['multica', path.join(home, '.multica', 'bin')],
-    ['user', path.join(home, '.local', 'bin')],
-    ['homebrew', '/opt/homebrew/bin'],
-    ['local', '/usr/local/bin'],
-  ];
-  for (const [slot, directory] of locations) {
+  for (const [slot, directory] of system.folders(home ?? await system.home())) {
     try {
       // Nothing runs here. The owner approves this very fingerprint before the first --help.
       const { fingerprint } = await inspect(directory);
@@ -32,7 +26,8 @@ async function locate(inspect, home = os.homedir()) {
 }
 
 // The names of the profiles, from the names of their files. Only the CLI reads one, and one at a time.
-async function profiles(named, home = os.homedir()) {
+async function profiles(named, home) {
+  home ??= await system.home();
   const names = [];
   async function add(name) {
     try {
@@ -45,7 +40,7 @@ async function profiles(named, home = os.homedir()) {
   const root = path.join(home, '.multica', 'profiles');
   let count = 0;
   try {
-    if (await fs.realpath(root) !== root) return { names, partial: true };
+    if (!system.same(await fs.realpath(root), root)) return { names, partial: true };
     const dir = await fs.opendir(root);
     for await (const entry of dir) {
       if (++count > 128 || names.length >= LIMIT) return { names, partial: true };

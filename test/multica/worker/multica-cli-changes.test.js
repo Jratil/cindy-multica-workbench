@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { helpText, readRecord, recordText, standIn } from '../../../scripts/cli-facts.mjs';
 import { compare, report, study } from '../../../scripts/cli-changes.mjs';
-import { withCompiler } from './fixtures/extension.js';
+import { windows, withCompiler } from './fixtures/native.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 const recorded = readRecord();
@@ -201,9 +201,9 @@ test('the guide for maintainers names files that exist and gives the same comman
   for (const script of ['cli-facts.mjs', 'cli-changes.mjs']) assert.ok(english.includes('node scripts/' + script) && chinese.includes('node scripts/' + script), script);
 });
 
-test('the script reads a real program in the sandbox, prints the report and records the new facts', withCompiler, async (t) => {
+test('the script reads a real program as the worker does, prints the report and records the new facts', withCompiler, async (t) => {
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sample-release-')));
-  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
   const root = { usages: ['<command>'], flags: { version: 'bool' } };
   const before = { version: '1.0.0', commands: { '': root, lamp: leaf('<command>'), 'lamp on': leaf('<lamp-id>') } };
   const after = { version: '1.1.0', commands: { ...before.commands, 'lamp tint': leaf('<lamp-id>', { slowly: 'bool' }) } };
@@ -218,7 +218,7 @@ int main(int argc, char **argv) {
   return 1;
 }
 `);
-  execFileSync('/usr/bin/cc', ['-o', path.join(folder, 'multica'), path.join(folder, 'program.c')]);
+  execFileSync(windows ? 'gcc' : '/usr/bin/cc', ['-o', path.join(folder, windows ? 'multica.exe' : 'multica'), path.join(folder, 'program.c')]);
   const record = path.join(folder, 'record.json');
   fs.writeFileSync(record, recordText(before));
   const script = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'cli-changes.mjs'), ...args], { encoding: 'utf8' });

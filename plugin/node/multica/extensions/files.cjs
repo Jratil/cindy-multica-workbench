@@ -5,7 +5,7 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { TextDecoder } = require('node:util');
-const { checkDirectory } = require('../../shared/executable.cjs');
+const { system } = require('../../system/index.cjs');
 const { unsafe } = require('../board/records.cjs');
 
 const LIMIT = 64 * 1024;
@@ -51,9 +51,9 @@ async function readFiles(folders, room) {
   for (const directory of folders) {
     let folder;
     try {
-      checkDirectory(directory);
+      system.checkFolder(directory);
       folder = await fs.realpath(directory);
-      checkDirectory(folder);
+      system.checkFolder(folder);
     } catch { continue; }
     if (done.has(folder)) continue;
     done.add(folder);

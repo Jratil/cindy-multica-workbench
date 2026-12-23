@@ -6,6 +6,7 @@
 const { facts, metadata, sectionRows } = require('./board/sections.cjs');
 const { sections, getChoices } = require('./board/fields.cjs');
 const extras = require('./board/extras.cjs');
+const { system } = require('../system/index.cjs');
 const { inspect } = require('../shared/executable.cjs');
 const { discover } = require('./cli/discovery.cjs');
 const { checkoutKeyValid } = require('../project/project.cjs');
@@ -21,7 +22,8 @@ const FIELDS = 'id,workspace_id,number,identifier,title,status,priority,assignee
 const ERRORS = new Set(['UNSUPPORTED', 'PERMISSION_DENIED', 'INVALID_PARAMS', 'UNTRUSTED_BINARY',
   'EDIT_UNCERTAIN', 'COMMENT_UNCERTAIN', 'CLI_CHANGED', 'CLI_UNSUPPORTED', 'ROUTE_UNVERIFIED', 'AUTH_REQUIRED', 'ACTOR_CHANGED', 'SCOPE_MISMATCH',
   'SCHEMA_UNKNOWN', 'TIMEOUT', 'STALE', 'NOT_MINE', 'BUSY', 'BRANCH_UNKNOWN', 'CONFIRM_REQUIRED', 'CREATE_UNCERTAIN', 'DUPLICATE',
-  'RUN_UNCERTAIN', 'ROUTE_REFUSED', 'NOT_AUTHOR', 'REFUSED', 'CHANGED', 'TAKEN', 'HIDDEN_TEXT', 'NO_RUN', 'DERIVED_WAIT', 'NOT_ALLOWED', 'GONE']);
+  'RUN_UNCERTAIN', 'ROUTE_REFUSED', 'NOT_AUTHOR', 'REFUSED', 'CHANGED', 'TAKEN', 'HIDDEN_TEXT', 'NO_RUN', 'DERIVED_WAIT', 'NOT_ALLOWED', 'GONE',
+  'LINE_TOO_LONG']);
 // What a list can be asked for besides whose issues it has, as far as the CLI has the option.
 const FILTERS = ['status', 'priority', 'project'];
 // The states of unfinished issues that every board has.
@@ -469,7 +471,7 @@ function createHandler({ runProgram, inspectProgram = inspect, now = Date.now, e
         [...SCOPE, 'issueId'].every(k => previous.scope[k] === p[k]), 'STALE');
     }
     if (op === 'locate') {
-      check(process.platform === 'darwin', 'UNSUPPORTED');
+      check(system, 'UNSUPPORTED');
       return { ok: true, sources: await locate(inspectProgram) };
     }
     if (op === 'project') return require('../project/project.cjs').checkProject(p);
@@ -498,9 +500,7 @@ function createHandler({ runProgram, inspectProgram = inspect, now = Date.now, e
       const scan = await cli.walk(execute, now);
       // Only the switches of the command page. Those of the features come from the stricter discovery, with the directory.
       const online = registry.evaluate(scan.tree).identity;
-      const home = require('node:os').homedir();
-      const location = typeof executable === 'string' && executable.length <= 300 ?
-        (home && executable.startsWith(home + '/') ? '~' + executable.slice(home.length) : executable) : '';
+      const location = system && typeof executable === 'string' && executable.length <= 300 ? system.shown(executable, await system.home()) : '';
       return { ok: true, fingerprint, ...cli.scanResult(scan), ...(location && { location }), ...(binary.installed && { installed: binary.installed }),
         capabilities: { cliScan: true, cliRun: online } };
     }

@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createHandler } from '../../../plugin/node/multica/handler.cjs';
 import cliScan from '../../../plugin/node/multica/cli/scan.cjs';
 import isolation from '../../../plugin/node/shared/isolation.cjs';
+import { system } from '../../../plugin/node/system/index.cjs';
+import { compile, image, temporary, withCompiler } from './fixtures/native.js';
 
 const { parseNode, classify, walk, scanResult, runArgs, cleanOutput } = cliScan;
 const directory = '/trusted/sample cli', fingerprint = '3'.repeat(64);
@@ -356,46 +357,40 @@ test('run output is capped and cleaned; a refused route or a lost change is repo
   assert.deepEqual(runArgs(parseNode(docs()['issue list'], 'issue list'), [], { status: '', limit: '-1' }), ['--status=', '--limit=-1']);
 });
 
-test('the sandboxed runner keeps a capped start of raw output instead of failing, and still refuses stdin elsewhere', { skip: process.platform !== 'darwin' }, async () => {
-  const result = await isolation.launch('/usr/bin/printf', ['%s', 'x'.repeat(64)], 5000, 10, undefined, undefined, undefined, undefined, true);
-  assert.deepEqual(result, { code: 0, stdout: 'x'.repeat(10), stderr: '', truncated: true });
-  assert.deepEqual(await isolation.launch('/usr/bin/false', [], 5000, 100, undefined, undefined, undefined, undefined, true),
-    { code: 1, stdout: '', stderr: '' });
+test('the runner keeps a capped start of raw output instead of failing, and still refuses stdin elsewhere', withCompiler, async (t) => {
+  const program = await compile(path.join(await temporary(t), 'devtool'));
+  const raw = (most, ...steps) => isolation.launch(program, ['do', ...steps], 20000, most, undefined, undefined, undefined, undefined, true);
+  assert.deepEqual(await raw(10, 'say', 'x'.repeat(64)), { code: 0, stdout: 'x'.repeat(10), stderr: '', truncated: true });
+  assert.deepEqual(await raw(100, 'exit', '1'), { code: 1, stdout: '', stderr: '' });
   for (const call of [
     { args: ['issue', 'create', '--description-stdin'], stdin: 'x' },
     { args: ['--workspace-id', workspaceId, 'issue', 'create', '--title=x'], stdin: 'x', api: 'https://api.example.org', profile: null },
     { args: ['--workspace-id', workspaceId, 'issue', 'list'], stdin: 'x', api: 'https://api.example.org', profile: null, raw: true },
     { args: ['issue', 'list', '--help'], raw: true },
-  ]) await assert.rejects(isolation.runProgram({ executable: '/usr/bin/true', ...call }), { code: 'INVALID_PARAMS' });
+  ]) await assert.rejects(isolation.runProgram({ executable: program, ...call }), { code: 'INVALID_PARAMS' });
 });
 
 test('the scan names where the program lives, with the home folder written as ~', async () => {
-  const { homedir } = await import('node:os');
-  const home = homedir();
+  const home = await system.home();
   const handler = createHandler({
-    inspectProgram: async () => ({ executable: home + '/.multica/bin/multica', fingerprint, verify: async () => {} }),
+    inspectProgram: async () => ({ executable: path.join(home, '.multica', 'bin', system.program), fingerprint, verify: async () => {} }),
     runProgram: async ({ args }) => args.length === 1 && args[0] === '--help' ?
       { code: 0, stdout: 'USAGE\n  multica <command> [flags]\n', stderr: '' } : { code: 1, stdout: '', stderr: 'unknown command' },
   });
   const scan = await handler('multica/cliScan', binary);
   assert.equal(scan.ok, true);
-  assert.equal(scan.location, '~/.multica/bin/multica');
+  assert.equal(scan.location, path.join('~', '.multica', 'bin', system.program));
   assert.ok(!JSON.stringify(scan).includes(home), 'the home folder itself never leaves the worker');
 });
 
-test('the scan says when this computer got the program, not the day its content is from', { skip: process.platform !== 'darwin' }, async t => {
-  const dir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'work sample '));
-  t.after(() => fs.rm(dir, { force: true, recursive: true }));
-  // The header of a native program is enough for the checks of the file. It is never started.
-  const image = Buffer.alloc(80), file = path.join(dir, 'multica'), day = new Date('2026-01-02T03:04:05Z');
-  image.writeUInt32LE(0xfeedfacf, 0);
-  image.writeUInt32LE(process.arch === 'arm64' ? 0x0100000c : 0x01000007, 4);
-  image.writeUInt32LE(2, 12);
+test('the scan says when this computer got the program, not the day its content is from', async t => {
+  const dir = await temporary(t, 'work sample ');
+  const bytes = image(), file = path.join(dir, system.program), day = new Date('2026-01-02T03:04:05Z');
   const before = Date.now() - 1;
-  await fs.writeFile(file, image, { mode: 0o700 });
+  await fs.writeFile(file, bytes, { mode: 0o700 });
   await fs.utimes(file, day, day);
   const handler = createHandler({ runProgram: async () => ok('USAGE\n  multica <command> [flags]\n') });
-  const scan = await handler('multica/cliScan', { directory: dir, fingerprint: createHash('sha256').update(image).digest('hex') });
+  const scan = await handler('multica/cliScan', { directory: dir, fingerprint: createHash('sha256').update(bytes).digest('hex') });
   assert.equal(scan.ok, true);
   assert.ok(scan.installed >= before && scan.installed <= Date.now(), String(scan.installed));
 });

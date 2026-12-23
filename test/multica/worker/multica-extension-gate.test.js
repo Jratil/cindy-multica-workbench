@@ -8,7 +8,8 @@ import net from 'node:net';
 import os from 'node:os';
 import { Duplex } from 'node:stream';
 import gateModule from '../../../plugin/node/multica/extensions/gate.cjs';
-import { listening, network } from './fixtures/extension.js';
+import { network } from './fixtures/extension.js';
+import { listening } from './fixtures/native.js';
 
 const { openGate, isLocal } = gateModule;
 const secure = { host: 'gateway.example.test', port: 443, secure: true };

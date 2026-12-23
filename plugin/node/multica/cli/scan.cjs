@@ -321,7 +321,7 @@ async function runLeaf(ctx, run) {
   } catch (error) {
     // A change may have been made before something went wrong. Only a refused destination and a program that never started
     // are told as such, and even the first can come after a part of the work.
-    if (run.kind === 'change' && !['ROUTE_REFUSED', 'UNSUPPORTED', 'INVALID_PARAMS'].includes(error.code)) {
+    if (run.kind === 'change' && !['ROUTE_REFUSED', 'UNSUPPORTED', 'INVALID_PARAMS', 'LINE_TOO_LONG'].includes(error.code)) {
       check(false, 'RUN_UNCERTAIN');
     }
     throw error;

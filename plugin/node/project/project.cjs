@@ -1,42 +1,19 @@
 'use strict';
 
 // The branches and checkouts of a local project, read with the system's Git, and a new checkout below `.worktrees/`. The
-// directory comes from the service, which resolved it as a project of Cindy.
+// directory comes from the service, which resolved it as a project of Cindy. Where Git is, how it runs and what may be
+// told of a folder's owner is in ../system.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { execFile, spawn } = require('node:child_process');
-const { promisify } = require('node:util');
+const { system } = require('../system/index.cjs');
 
-const run = promisify(execFile);
 const unknown = () => ({ ok: false, error: 'BRANCH_UNKNOWN' });
-const programs = [
-  '/Library/Developer/CommandLineTools/usr/bin/git',
-  '/Applications/Xcode.app/Contents/Developer/usr/bin/git',
-];
-const policy = `(version 1)(deny default)(import "system.sb")
-  (deny network*)(deny file-write*)(deny process-fork)
-  (allow file-read-metadata sysctl-read)
-  (allow signal (target self))
-  (allow process-exec file-read* file-map-executable (literal (param "GIT")))
-  (allow file-read-data (subpath (param "PROJECT")) (subpath (param "GITDIR")))`;
-
-async function systemGit() {
-  for (const candidate of programs) {
-    try {
-      const file = await fs.realpath(candidate);
-      const s = await fs.stat(file);
-      if (s.isFile() && s.uid === 0 && !(s.mode & 0o022) && file === candidate) return file;
-    } catch { /* try the other system toolchain */ }
-  }
-  return null;
-}
 
 async function readReference(file, owned = false) {
-  const handle = await fs.open(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  const handle = await system.open(file);
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > 4096 || stat.nlink !== 1 ||
-        (owned && (stat.uid !== process.getuid() || (stat.mode & 0o022)))) return '';
+    if (!stat.isFile() || stat.size > 4096 || stat.nlink !== 1 || (owned && system.foreign(stat))) return '';
     const { buffer, bytesRead } = await handle.read(Buffer.alloc(4097), 0, 4097, 0);
     return bytesRead === stat.size ? buffer.toString('utf8', 0, bytesRead) : '';
   } finally {
@@ -54,12 +31,12 @@ async function gitDirectory(root) {
   if (!ref) return null;
   const dir = path.resolve(root, ref[1]);
   const common = path.dirname(path.dirname(dir));
-  if (path.basename(common) !== '.git' || path.basename(path.dirname(dir)) !== 'worktrees' || await fs.realpath(dir) !== dir) return null;
+  if (path.basename(common) !== '.git' || path.basename(path.dirname(dir)) !== 'worktrees' || !system.same(await fs.realpath(dir), dir)) return null;
   const back = path.join(dir, 'gitdir');
   const reverse = (await readReference(back)).trim();
-  if (!reverse || path.resolve(dir, reverse) !== entry) return null;
+  if (!reverse || !system.same(path.resolve(dir, reverse), entry)) return null;
   const shared = (await readReference(path.join(dir, 'commondir'))).trim();
-  if (shared !== '../..' && shared !== common) return null;
+  if (shared !== '../..' && !system.same(shared, common)) return null;
   return { dir, common };
 }
 
@@ -75,46 +52,26 @@ function projectStatus(text) {
 const flags = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null',
   '-c', 'core.untrackedCache=false', '-c', 'submodule.recurse=false', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false'];
 const environment = {
-  HOME: '/var/empty', PATH: '/usr/bin:/bin', LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+  LC_ALL: 'C', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_ATTR_NOSYSTEM: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_NO_REPLACE_OBJECTS: '1',
 };
 
-function sandbox({ git, repo, root }, args, extra, profile = policy) {
-  const params = { PROJECT: root, GITDIR: repo.common, GIT: git, ...extra };
-  const argv = [
-    ...Object.entries(params).flatMap(([k, v]) => ['-D', k + '=' + v]), '-p', profile, git, ...flags, ...args,
-  ];
-  const options = { cwd: root, shell: false, env: environment };
-  if (!extra) return run('/usr/bin/sandbox-exec', argv, {
-    ...options, timeout: 8000, maxBuffer: 1024 * 1024, killSignal: 'SIGKILL',
-  });
-  // Git may leave a child checking out files, so the whole process group ends together. What it says stays out of the answer.
-  return new Promise((resolve, reject) => {
-    const child = spawn('/usr/bin/sandbox-exec', argv, { ...options, detached: true, stdio: ['ignore', 'ignore', 'pipe'] });
-    let failed = false;
-    const timeout = setTimeout(() => {
-      failed = true;
-      if (child.pid > 1) {
-        try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already stopped */ }
-      }
-    }, 45000);
-    child.stderr.on('data', () => { failed = true; });
-    child.on('error', err => { clearTimeout(timeout); reject(err); });
-    child.on('close', code => { clearTimeout(timeout); resolve({ stderr: failed || code !== 0 }); });
-  });
+// One command of Git. With a `scope` it makes a checkout and only says whether it went well.
+function run(project, args, scope) {
+  const line = [...flags, ...project.settings, ...args];
+  return scope ? system.writeGit(project, line, environment, scope) : system.readGit(project, line, environment);
 }
 
 async function inspectProject(directory) {
-  if (process.platform !== 'darwin' || !path.isAbsolute(directory)) return null;
-  const root = await fs.realpath(directory);
-  if (root === '/' || root !== path.resolve(directory)) return null;
-  const git = await systemGit();
+  const root = system ? await system.gitRoot(directory) : '';
+  if (!root) return null;
+  const git = await system.git();
   const repo = await gitDirectory(root);
   if (!git || !repo) return null;
   for (const marker of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_LOG', 'index.lock']) {
     if (!(await absent(path.join(repo.dir, marker)))) return null;
   }
-  return { root, git, repo };
+  return { root, git, repo, settings: await system.gitSettings({ root, git }) };
 }
 
 async function absent(file) {
@@ -124,7 +81,7 @@ async function absent(file) {
 function validBranch(name) {
   return typeof name === 'string' && name.length <= 160 && /^[\p{L}\p{N}_+][\p{L}\p{N}._/+-]*$/u.test(name) &&
     !/^HEAD$/i.test(name) && !name.includes('..') && name.split('/').every(part =>
-      part && !part.startsWith('.') && !/\.(?:lock)?$/i.test(part) && Buffer.byteLength(part) <= 240);
+      part && !part.startsWith('.') && !/\.(?:lock)?$/i.test(part) && Buffer.byteLength(part) <= 240 && system.gitName(part));
 }
 
 function checkoutKeyValid(key) {
@@ -141,9 +98,9 @@ function checkoutName(branch, key, existing = false) {
 
 async function branchAvailable(project, name) {
   if (!validBranch(name)) return { ok: false, error: 'BRANCH_INVALID' };
-  const ref = await sandbox(project, ['check-ref-format', '--branch', name]);
+  const ref = await run(project, ['check-ref-format', '--branch', name]);
   if (ref.stderr || ref.stdout.trim() !== name) return { ok: false, error: 'BRANCH_INVALID' };
-  const refs = await sandbox(project, ['for-each-ref', '--format=%(refname)', 'refs/heads/']);
+  const refs = await run(project, ['for-each-ref', '--format=%(refname)', 'refs/heads/']);
   if (refs.stderr) return unknown();
   const key = ('refs/heads/' + name).normalize().toLowerCase();
   for (const item of refs.stdout.split('\n').filter(Boolean)) {
@@ -160,8 +117,8 @@ const conflict = () => ({ ok: false, error: 'WORKTREE_CONFLICT' });
 
 // Every registered worktree counts, a stale one too: a missing folder does not prove that its branch is free.
 async function branchCatalog(project) {
-  const refs = await sandbox(project, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(symref)', 'refs/heads/']);
-  const trees = await sandbox(project, ['worktree', 'list', '--porcelain', '-z']);
+  const refs = await run(project, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(objecttype)%00%(symref)', 'refs/heads/']);
+  const trees = await run(project, ['worktree', 'list', '--porcelain', '-z']);
   if (refs.stderr || trees.stderr || !trees.stdout.endsWith('\0\0')) throw new Error();
   const entries = new Map();
   for (const line of refs.stdout.split('\n').filter(Boolean)) {
@@ -198,7 +155,7 @@ async function branchPreview(project, current) {
       if (v.ambiguous || v.trees.length > 1) continue;
       const entry = { branch: v.branch, head: v.head, checkedOut: !!v.trees.length };
       // The name of the folder, to search by. Its path is only told for the branch somebody picks.
-      const leaf = v.trees.length && v.trees[0] !== project.root ? path.basename(v.trees[0]) : '';
+      const leaf = v.trees.length && !system.same(v.trees[0], project.root) ? path.basename(v.trees[0]) : '';
       if (leaf && /^[\p{L}\p{N}_+.-][\p{L}\p{N} _+.-]{0,119}$/u.test(leaf) &&
           !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(leaf)) entry.treeName = leaf;
       bytes += Buffer.byteLength(JSON.stringify(entry)) + 1;
@@ -210,8 +167,8 @@ async function branchPreview(project, current) {
 }
 
 async function statusOf(project) {
-  const { stdout, stderr } = await sandbox(project, [
-    '--git-dir=' + project.repo.dir, '--work-tree=' + project.root,
+  const { stdout, stderr } = await run(project, [
+    '--git-dir=' + system.gitPath(project.repo.dir), '--work-tree=' + system.gitPath(project.root),
     'status', '--porcelain=v2', '--branch', '-z', '--untracked-files=normal', '--ignore-submodules=none', '--no-renames',
   ]);
   return stderr ? unknown() : projectStatus(stdout);
@@ -232,15 +189,15 @@ async function existingStatus(project, name, key) {
     }
     return { ok: true, branch: name, head: entry.head, clean: true, worktreeDir: '' };
   }
-  const [root] = entry.trees;
+  const root = system.gitFolder(entry.trees[0]);
   try {
-    if (!path.isAbsolute(root) || path.resolve(root) !== root || /[\p{Cc}\p{Cs}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(root)) return unavailable();
+    if (!root || /[\p{Cc}\p{Cs}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/u.test(root)) return unavailable();
     const origin = await safeDirectory(project.root), location = await safeDirectory(root);
     if (!origin || !location || !await safeDirectory(project.repo.common)) return unavailable();
     const linked = await inspectProject(root);
-    if (!linked || linked.repo.common !== project.repo.common || !await safeDirectory(linked.repo.dir)) return unavailable();
+    if (!linked || !system.same(linked.repo.common, project.repo.common) || !await safeDirectory(linked.repo.dir)) return unavailable();
     // Git may register a worktree under another name than that of its folder, so the references are read in both directions.
-    if (linked.repo.dir !== linked.repo.common) {
+    if (!system.same(linked.repo.dir, linked.repo.common)) {
       if (!await safeDirectory(path.dirname(linked.repo.dir)) ||
           !await readReference(path.join(root, '.git'), true) ||
           !await readReference(path.join(linked.repo.dir, 'gitdir'), true) ||
@@ -249,7 +206,7 @@ async function existingStatus(project, name, key) {
     const actual = await statusOf(linked);
     if (!actual.ok || actual.branch !== name || actual.head !== entry.head ||
         !await safeDirectory(root, false, location) || !await safeDirectory(project.root, false, origin)) return unavailable();
-    return { ...actual, worktreeDir: root };
+    return { ...actual, worktreeDir: system.gitPath(root) };
   } catch { return unavailable(); }
 }
 
@@ -260,8 +217,8 @@ async function checkProject({ directory, worktreeBranch, checkoutKey, linkedFrom
     if (existingBranch !== undefined) return await existingStatus(project, existingBranch, checkoutKey);
     if (linkedFrom !== undefined) {
       const from = await inspectProject(linkedFrom);
-      if (!from || from.repo.common !== project.repo.common || from.root === project.root ||
-          project.repo.dir !== path.join(from.repo.common, 'worktrees', path.basename(directory))) return unknown();
+      if (!from || !system.same(from.repo.common, project.repo.common) || system.same(from.root, project.root) ||
+          !system.same(project.repo.dir, path.join(from.repo.common, 'worktrees', path.basename(directory)))) return unknown();
     }
     const id = checkoutKey === undefined ? '' : checkoutName(worktreeBranch, checkoutKey);
     if (checkoutKey !== undefined && !id) return { ok: false, error: 'BRANCH_INVALID' };
@@ -279,8 +236,8 @@ async function checkProject({ directory, worktreeBranch, checkoutKey, linkedFrom
   } catch { return unknown(); }
 }
 
-// What Git may write for a checkout: the new folder, its record in the repository and the one new ref. The project, its
-// index, HEAD, config and other branches stay read-only. Git starts its own built-ins, so it may fork.
+// What Git writes for a checkout, none of it there yet: the new folder, its record in the repository and the one new ref,
+// with the folders missing on the way to them.
 async function checkoutScope({ repo }, destination, id, name, existing) {
   const files = { DEST: destination, ADMIN: path.join(repo.common, 'worktrees', id) };
   // The checkout of an existing branch touches no ref.
@@ -297,32 +254,20 @@ async function checkoutScope({ repo }, destination, id, name, existing) {
       else if (!await safeDirectory(p)) return null;
     }
   }
-  for (const p of parents) files['P' + Object.keys(files).length] = p;
-  const create = Object.keys(files).filter(k => k.startsWith('P')).map(k => '(literal (param "' + k + '"))').join(' ');
-  const profile = `(version 1)(deny default)(import "system.sb")
-    (deny network*)(deny file-write*)(allow process-fork)
-    (allow file-read-metadata sysctl-read)(allow signal (target self))
-    (allow process-exec file-read* file-map-executable (literal (param "GIT")))
-    (allow file-read-data (subpath (param "PROJECT")) (subpath (param "GITDIR")) (subpath (param "DEST")))
-    ${create ? '(allow file-write-create ' + create + ')' : ''}
-    (allow file-write* (subpath (param "DEST")) (subpath (param "ADMIN"))
-      ${existing ? '' : '(literal (param "REF")) (literal (param "LOG")) (literal (param "LOCK"))'})`;
-  return { files, profile };
+  return { files, parents: [...parents], existing };
 }
 
 async function safeDirectory(dir, privateMode = false, expected = null) {
   const stat = await fs.lstat(dir, { bigint: true });
-  if (!stat.isDirectory() || stat.uid !== BigInt(process.getuid()) || (stat.mode & 0o022n) ||
-      (stat.mode & 0o700n) !== 0o700n ||
-      (privateMode && (stat.mode & 0o7777n) !== 0o700n) ||
+  if (!stat.isDirectory() || !system.closed(stat, privateMode) ||
       (expected && (expected.dev !== stat.dev || expected.ino !== stat.ino)) ||
-      await fs.realpath(dir) !== dir) return null;
+      !system.same(await fs.realpath(dir), dir)) return null;
   return stat;
 }
 
 // The names Git tracks directly below `.worktrees/`, with those that are gone from the index but still in HEAD.
 async function trackedEntries(project) {
-  const { stdout, stderr } = await sandbox(project, [
+  const { stdout, stderr } = await run(project, [
     'ls-files', '--cached', '--with-tree=HEAD', '--full-name', '-z', '--', ':(icase,literal).worktrees',
   ]);
   if (stderr) throw new Error();
@@ -331,7 +276,7 @@ async function trackedEntries(project) {
 
 async function ignored(project, id) {
   try {
-    const { stderr } = await sandbox(project, ['check-ignore', '--quiet', '--no-index', '--', '.worktrees/' + id + '/']);
+    const { stderr } = await run(project, ['check-ignore', '--quiet', '--no-index', '--', '.worktrees/' + id + '/']);
     if (stderr) throw new Error();
     return true;
   } catch (e) {
@@ -347,8 +292,8 @@ const empty = async directory => !(await fs.readdir(directory)).length;
 async function checkoutSite(project, directory, id = '') {
   try {
     const nested = /\/(?:\.worktrees|\.claude\/worktrees|\.cindy-worktrees|\.xdt-worktrees)(?:\/|$)/i;
-    if (project.root !== directory || nested.test(directory) || nested.test(project.repo.common)) return null;
-    const parent = path.join(directory, '.worktrees');
+    if (!system.same(project.root, directory) || [directory, project.repo.common].some(at => nested.test(system.gitPath(at)))) return null;
+    const parent = path.join(project.root, '.worktrees');
     const ignore = path.join(parent, '.gitignore');
     const pins = new Map();
     const pin = async (dir, privateMode = false) => {
@@ -363,12 +308,12 @@ async function checkoutSite(project, directory, id = '') {
       return true;
     };
     await pin(project.repo.common);
-    if (project.repo.dir !== project.repo.common) await pin(project.repo.dir);
+    if (!system.same(project.repo.dir, project.repo.common)) await pin(project.repo.dir);
     for (const suffix of ['worktrees', 'refs', 'refs/heads', 'logs', 'logs/refs', 'logs/refs/heads']) {
       const dir = path.join(project.repo.common, suffix);
       if (!await absent(dir)) await pin(dir);
     }
-    await pin(directory);
+    await pin(project.root);
     const tracked = await trackedEntries(project);
     if (tracked.has('.worktrees')) return null;
     if (!await absent(parent)) {
@@ -376,7 +321,7 @@ async function checkoutSite(project, directory, id = '') {
       if (!await absent(path.join(parent, '.git'))) return null;
       if (!await absent(ignore)) {
         const stat = await fs.lstat(ignore);
-        if (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid() || (stat.mode & 0o022)) return null;
+        if (!stat.isFile() || stat.nlink !== 1 || system.foreign(stat)) return null;
       }
     }
     if (id && (tracked.has('.worktrees/' + id.normalize().toLowerCase()) ||
@@ -433,18 +378,19 @@ async function createWorktree({ directory, checkoutKey, head, base, worktreeBran
     const destination = path.join(site.parent, id);
     const scope = await checkoutScope(project, destination, id, worktreeBranch, existing);
     if (!scope || !await prepareDestination(project, site, destination)) return failed;
-    const args = existing ? ['--no-guess-remote', '--no-checkout', destination, worktreeBranch] :
-      ['--no-track', '-b', worktreeBranch, destination, head];
-    const { stderr } = await sandbox(project, ['worktree', 'add', '--quiet', ...args], scope.files, scope.profile);
+    const folder = system.gitPath(destination);
+    const args = existing ? ['--no-guess-remote', '--no-checkout', folder, worktreeBranch] :
+      ['--no-track', '-b', worktreeBranch, folder, head];
+    const { stderr } = await run(project, ['worktree', 'add', '--quiet', ...args], scope);
     if (stderr || !await site.intact() || !await ignored(project, id)) return failed;
     const linked = await gitDirectory(destination);
-    if (linked?.dir !== scope.files.ADMIN || linked.common !== project.repo.common) return failed;
+    if (!linked || !system.same(linked.dir, scope.files.ADMIN) || !system.same(linked.common, project.repo.common)) return failed;
     if (existing) {
       // A usual checkout would lock the branch. The empty worktree is filled from the commit, which needs no ref.
       const initial = await fs.readdir(destination);
       if (initial.length !== 1 || initial[0] !== '.git' || !await absent(path.join(linked.dir, 'index')) ||
           (await readReference(path.join(linked.dir, 'HEAD'), true)).trim() !== 'ref: refs/heads/' + worktreeBranch) return failed;
-      const checkout = await sandbox(project, ['-C', destination, 'read-tree', '-m', '-u', head], scope.files, scope.profile);
+      const checkout = await run(project, ['-C', folder, 'read-tree', '-m', '-u', head], scope);
       if (checkout.stderr || !await site.intact()) return failed;
     }
     const original = await checkProject({ directory });

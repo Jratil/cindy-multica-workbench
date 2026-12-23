@@ -8,7 +8,7 @@ import path from 'node:path';
 import handlerModule from '../../../plugin/node/multica/extensions/handler.cjs';
 import programs from '../../../plugin/node/multica/extensions/programs.cjs';
 import executable from '../../../plugin/node/shared/executable.cjs';
-import { onMac, temporary } from './fixtures/extension.js';
+import { image, onMac, temporary } from './fixtures/native.js';
 
 const { createExtensionHandler } = handlerModule;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -105,15 +105,6 @@ test('folders that are no plain path are refused, those on volumes and in apps a
   // A folder may be reached through a link; its files are named by the path that was asked for.
   assert.deepEqual(listed.map(file => file.path), [path.join(root, 'team-link', 'a.multica.json')]);
 });
-
-// A header like a native program's, enough for the file checks. Nothing here is run.
-function image() {
-  const bytes = Buffer.alloc(80);
-  bytes.writeUInt32LE(0xfeedfacf, 0);
-  bytes.writeUInt32LE(process.arch === 'arm64' ? 0x0100000c : 0x01000007, 4);
-  bytes.writeUInt32LE(2, 12);
-  return bytes;
-}
 
 async function put(file, { bytes = image(), mode = 0o755 } = {}) {
   await fs.mkdir(path.dirname(file), { recursive: true });

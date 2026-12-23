@@ -9,7 +9,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import handlerModule from '../../../plugin/node/multica/extensions/handler.cjs';
 import { EXT_PRIVATE_FOLDERS, readExtension } from '../../../src/multica/extensions/format.js';
-import { compile, onMac, temporary, withCompiler } from './fixtures/extension.js';
+import { compile, inSandbox, onMac, temporary } from './fixtures/native.js';
 
 const { createExtensionHandler, PRIVATE } = handlerModule;
 const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -22,7 +22,7 @@ async function setUp(t, answer = async () => ({ stdout: '{}' }), options = {}) {
   const home = await temporary(t), calls = [];
   await fs.mkdir(path.join(home, '.local', 'bin'), { recursive: true });
   await fs.writeFile(path.join(home, '.local', 'bin', 'devtool'), 'stands for a program');
-  const handler = createExtensionHandler({ home, platform: 'darwin', inspect: async () => {}, run: async (call) => {
+  const handler = createExtensionHandler({ home, boxed: true, inspect: async () => {}, run: async (call) => {
     calls.push(call);
     return { code: 0, ms: 7, stdout: '', stderr: '', refused: [], ...await answer(call) };
   }, ...options });
@@ -180,7 +180,7 @@ test('failures keep their name and nothing else gets out', async (t) => {
   const unchecked = await setUp(t, undefined, { inspect: async () => { throw new Error('/Users/sample/secret'); } });
   refused(await unchecked.run(), 'PROGRAM_UNSUPPORTED');
   assert.deepEqual(unchecked.calls, []);
-  const elsewhere = await setUp(t, undefined, { platform: 'linux' });
+  const elsewhere = await setUp(t, undefined, { boxed: false });
   for (const [method, params] of [['run', valid], ['files', { directories: [] }], ['programs', { commands: [] }]]) refused(await elsewhere.handler('extension/' + method, params), 'UNSUPPORTED');
   assert.deepEqual(elsewhere.calls, []);
 });
@@ -249,7 +249,7 @@ async function worker(t, home) {
   }) };
 }
 
-test('in the worker, extensions are served next to a board request, whose own guard stays', withCompiler, async (t) => {
+test('in the worker, extensions are served next to a board request, whose own guard stays', inSandbox, async (t) => {
   const home = await temporary(t), cli = path.join(home, 'cli');
   await fs.mkdir(path.join(home, '.multica', 'extensions'), { recursive: true });
   await fs.writeFile(path.join(home, '.multica', 'extensions', 'a.multica.json'), '{}');
