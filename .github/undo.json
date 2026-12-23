@@ -1,0 +1,439 @@
+[
+ {
+  "name": "worktree: its real folder",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!system.same(await fs.realpath(dir), dir)) return null;\n  const back",
+  "to": "await fs.realpath(dir) !== dir) return null;\n  const back",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "worktree: the way back",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!system.same(path.resolve(dir, reverse), entry)",
+  "to": "path.resolve(dir, reverse) !== entry",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "worktree: the shared folder",
+  "file": "plugin/node/project/project.cjs",
+  "from": "shared !== '../..' && !system.same(shared, common)",
+  "to": "shared !== '../..' && shared !== common",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "branches: the project itself has no name of a folder",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!system.same(v.trees[0], project.root)",
+  "to": "v.trees[0] !== project.root",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "status: slashes",
+  "file": "plugin/node/project/project.cjs",
+  "from": "'--git-dir=' + system.gitPath(project.repo.dir), '--work-tree=' + system.gitPath(project.root),",
+  "to": "'--git-dir=' + project.repo.dir, '--work-tree=' + project.root,",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "branch elsewhere: as Git prints it",
+  "file": "plugin/node/project/project.cjs",
+  "from": "const root = system.gitFolder(entry.trees[0]);",
+  "to": "const root = path.resolve(entry.trees[0]) === entry.trees[0] ? entry.trees[0] : '';",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "branch elsewhere: the same repository",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!linked || !system.same(linked.repo.common, project.repo.common) || !await",
+  "to": "!linked || linked.repo.common !== project.repo.common || !await",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "branch elsewhere: a worktree of its own",
+  "file": "plugin/node/project/project.cjs",
+  "from": "if (!system.same(linked.repo.dir, linked.repo.common)) {",
+  "to": "if (linked.repo.dir !== linked.repo.common) {",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "branch elsewhere: told with slashes",
+  "file": "plugin/node/project/project.cjs",
+  "from": "worktreeDir: system.gitPath(root) }",
+  "to": "worktreeDir: root }",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "linked: the same repository",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!from || !system.same(from.repo.common, project.repo.common)",
+  "to": "!from || from.repo.common !== project.repo.common",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "linked: another folder",
+  "file": "plugin/node/project/project.cjs",
+  "from": "|| system.same(from.root, project.root) ||",
+  "to": "|| from.root === project.root ||",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "linked: its record",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!system.same(project.repo.dir, path.join(from.repo.common, 'worktrees', path.basename(directory)))",
+  "to": "project.repo.dir !== path.join(from.repo.common, 'worktrees', path.basename(directory))",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "folder: its real path",
+  "file": "plugin/node/project/project.cjs",
+  "from": "      !system.same(await fs.realpath(dir), dir)) return null;\n  return stat;",
+  "to": "      await fs.realpath(dir) !== dir) return null;\n  return stat;",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "site: the project",
+  "file": "plugin/node/project/project.cjs",
+  "from": "if (!system.same(project.root, directory) || [",
+  "to": "if (project.root !== directory || [",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "site: not in a worktree",
+  "file": "plugin/node/project/project.cjs",
+  "from": "nested.test(system.gitPath(at))",
+  "to": "nested.test(at)",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "site: below the real folder",
+  "file": "plugin/node/project/project.cjs",
+  "from": "const parent = path.join(project.root, '.worktrees');",
+  "to": "const parent = path.join(directory, '.worktrees');",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "site: the real folder is watched",
+  "file": "plugin/node/project/project.cjs",
+  "from": "    await pin(project.root);\n",
+  "to": "    await pin(directory);\n",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "checkout: slashes",
+  "file": "plugin/node/project/project.cjs",
+  "from": "const folder = system.gitPath(destination);",
+  "to": "const folder = destination;",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "checkout: its record",
+  "file": "plugin/node/project/project.cjs",
+  "from": "!linked || !system.same(linked.dir, scope.files.ADMIN) ||",
+  "to": "!linked || linked.dir !== scope.files.ADMIN ||",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "checkout: its repository",
+  "file": "plugin/node/project/project.cjs",
+  "from": "|| !system.same(linked.common, project.repo.common)) return failed;",
+  "to": "|| linked.common !== project.repo.common) return failed;",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "branch: no device",
+  "file": "plugin/node/project/project.cjs",
+  "from": " && system.gitName(part));",
+  "to": ");",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "settings of the owner",
+  "file": "plugin/node/project/project.cjs",
+  "from": "const line = [...flags, ...project.settings, ...args];",
+  "to": "const line = [...flags, ...args];",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "project: on a drive",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "    if (!/^[A-Za-z]:[\\\\/]/.test(folder) || gitPath(plain) !== gitPath(folder)) return '';\n",
+  "to": "    if (gitPath(plain) !== gitPath(folder)) return '';\n",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "project: as it is written",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "    if (!/^[A-Za-z]:[\\\\/]/.test(folder) || gitPath(plain) !== gitPath(folder)) return '';\n",
+  "to": "    if (!/^[A-Za-z]:[\\\\/]/.test(folder)) return '';\n",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "project: a plain folder",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "    checkFolder(plain);\n    const real",
+  "to": "    const real",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "project: no whole drive",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "return real === path.parse(real).root || !same(real, plain) ? '' : real;",
+  "to": "return !same(real, plain) ? '' : real;",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "project: no link",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "return real === path.parse(real).root || !same(real, plain) ? '' : real;",
+  "to": "return real === path.parse(real).root ? '' : real;",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "settings: safe folder",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "        else if (value === '*' || /[\\\\/]\\*$/.test(value) || same(value, folder)) safe.push(value);",
+  "to": "",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "settings: from the owner's home",
+  "file": "plugin/node/system/windows.cjs",
+  "from": ".map(name => [name, env[name]]).filter(([, value]) => value));",
+  "to": ".map(name => [name, env[name]]).filter(() => false));",
+  "tests": [
+   "test/multica/worker/multica-project.test.js"
+  ]
+ },
+ {
+  "name": "real: no window",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "windowsHide: true };",
+  "to": "windowsHide: false };",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: the whole tree",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "['/T', '/F',",
+  "to": "['/F',",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: what is left behind",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "        wait();\n        for",
+  "to": "        for",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: what is no program",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "catch { throw failure('UNSUPPORTED'); }\n    const ended",
+  "to": "catch (e) { throw e; }\n    const ended",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: no junction",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "    check(same(await fs.realpath(file), file));\n",
+  "to": "",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: another content",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "stat.ctimeNs, ",
+  "to": "",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: line",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "      if (arg[i] === '\"') length += slashes + 1;\n",
+  "to": "",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "real: folder of the system",
+  "file": "plugin/node/system/windows.cjs",
+  "from": "return begin(executable, args, { cwd: system32, input,",
+  "to": "return begin(executable, args, { cwd: undefined, input,",
+  "tests": [
+   "test/multica/worker/multica-windows.test.js"
+  ]
+ },
+ {
+  "name": "profile: upper and lower case",
+  "file": "plugin/node/shared/isolation.cjs",
+  "from": "if (!system.same(await fs.realpath(file), file)) throw",
+  "to": "if (await fs.realpath(file) !== file) throw",
+  "tests": [
+   "test/multica/worker/multica-locations.test.js",
+   "test/multica/worker/multica-isolation.test.js"
+  ]
+ },
+ {
+  "name": "profiles: upper and lower case",
+  "file": "plugin/node/multica/cli/locations.cjs",
+  "from": "if (!system.same(await fs.realpath(root), root)) return",
+  "to": "if (await fs.realpath(root) !== root) return",
+  "tests": [
+   "test/multica/worker/multica-locations.test.js",
+   "test/multica/worker/multica-isolation.test.js"
+  ]
+ },
+ {
+  "name": "time: a page of the connection",
+  "file": "plugin/node/multica/cli/discovery.cjs",
+  "from": "Math.min(limits.page, remaining)",
+  "to": "Math.min(2000, remaining)",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ },
+ {
+  "name": "time: the connection",
+  "file": "plugin/node/multica/cli/discovery.cjs",
+  "from": "now() + limits.connection",
+  "to": "now() + 15000",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ },
+ {
+  "name": "time: a page of the scan",
+  "file": "plugin/node/multica/cli/scan.cjs",
+  "from": "call: limits.page,",
+  "to": "call: 2000,",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ },
+ {
+  "name": "time: the scan",
+  "file": "plugin/node/multica/cli/scan.cjs",
+  "from": "ms: limits.whole,",
+  "to": "ms: 60000,",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ },
+ {
+  "name": "time: the help of a command",
+  "file": "plugin/node/multica/handler.cjs",
+  "from": "'--help'], limits.page, 256",
+  "to": "'--help'], 2000, 256",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ },
+ {
+  "name": "time: the help of an area",
+  "file": "plugin/node/multica/areas/engine/help.cjs",
+  "from": "ms: limits.page,",
+  "to": "ms: 2000,",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ },
+ {
+  "name": "time: the addresses",
+  "file": "plugin/node/multica/cli/locations.cjs",
+  "from": "Math.min(remaining, limits.page)",
+  "to": "Math.min(remaining, 2000)",
+  "tests": [
+   "test/multica/worker/multica-cli.test.js",
+   "test/multica/worker/multica-cli-scan.test.js",
+   "test/multica/worker/multica-area-engine.test.js",
+   "test/multica/worker/multica-locations.test.js"
+  ]
+ }
+]
