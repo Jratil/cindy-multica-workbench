@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { openPage } from '../../helpers/minidom.js';
 import { mentionQuery, mentionOptions, insertMention, syncMentions, composeBody, heardHtml, pickerHtml, composerHtml, COMMENT_MAX } from '../../../src/multica/panel/composer.js';
 import { issueMarkdown } from '../../../src/multica/shared/markdown.js';
+import { sendKeyName } from '../../../src/ui/keys.js';
 
 const id = (c) => `${c.repeat(8)}-${c.repeat(4)}-4${c.repeat(3)}-8${c.repeat(3)}-${c.repeat(12)}`;
 const ME = id('1'), XING = id('2'), SUMMER = id('3'), CHEN = id('4'), SUMU = id('5'), ZHOU = id('6');
@@ -230,7 +231,7 @@ test('the composer box: text field, @ button, ⌘↵ and send, which stays off w
   assert.equal(area.dataset.field, 'comment-body');
   assert.equal(area.getAttribute('placeholder'), '写评论');
   assert.ok(empty.querySelector('[data-mc="mention-open"]'));
-  assert.equal(empty.querySelector('kbd').textContent, '⌘ ↵');
+  assert.equal(empty.querySelector('kbd').textContent, sendKeyName(true));
   assert.equal(empty.querySelector('[data-mc="comment"]').textContent, '发送');
   assert.ok(empty.querySelector('[data-mc="comment"]').disabled);
   assert.equal(empty.querySelector('.mc-notify'), null);

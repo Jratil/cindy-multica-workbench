@@ -116,14 +116,18 @@ return {MULTICA_TOOL,MULTICA_OPS,MULTICA_FREE,multicaChannel,multicaAccessLost,M
 })();
 
 // ---- multica/shared/folders.js ----
-const {projectRootOf} = (function(){
+const {projectRootOf,windowsPath,programIn,placeKey,samePlace} = (function(){
 const WORKTREE = /^(.+?)[\\/]+(?:\.(?:cindy-|xdt-)?worktrees|\.claude[\\/]+worktrees)[\\/]+[^\\/]/;
 function projectRootOf(workingDir){
 if(typeof workingDir !== 'string' || !workingDir) return '';
 const m = WORKTREE.exec(workingDir);
 return (m ? m[1] : workingDir).replace(/[\\/]+$/,'');
 }
-return {projectRootOf};
+const windowsPath = (path) => typeof path === 'string' && /^(?:[A-Za-z]:[\\/]|~\\)/.test(path);
+const programIn = (folder) => folder.replace(/[\\/]$/,'') + (windowsPath(folder) ? '\\multica.exe' : '/multica');
+const placeKey = (path) => (windowsPath(path) ? path.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase() : path);
+const samePlace = (a,b) => placeKey(a) === placeKey(b);
+return {projectRootOf,windowsPath,programIn,placeKey,samePlace};
 })();
 
 // ---- multica/shared/branch.js ----
@@ -195,6 +199,7 @@ profile(p) && label(user,96) && label(workspace,96) && record(c.capabilities) &&
 directory(dir) && fingerprint(hash) && uuid(actorId) && uuid(workspaceId));
 const out = {id,name,web,api,profile:p,user,workspace,capabilities:capabilities(c.capabilities)};
 if(internal) Object.assign(out,{directory:dir,fingerprint:hash,actorId,workspaceId});
+else if(windowsPath(dir)) out.windows = true;
 return out;
 }
 const checkStates = ['unknown','unsupported','denied','unavailable','mismatch'];
@@ -1273,6 +1278,10 @@ async perform(op,p,ctx){
 const c = this.board.active(p.connectionId);
 requireValue((NAMED[op] || []).every(name => typeof p[name] === 'string' && !!p[name]) &&
 ['check','fresh'].every(name => p[name] === undefined || typeof p[name] === 'boolean'));
+if(windowsPath(c.directory)){
+requireValue(['extensions','extensionIssue'].includes(op),'UNSUPPORTED');
+return op === 'extensions' ? {ok:true,items:[],offers:[],absent:true} : {ok:true,sections:[]};
+}
 await this.load();
 ctx.check();
 switch(op){
@@ -2278,7 +2287,7 @@ const ERRORS = new Set([
 'BRANCH_INVALID','BRANCH_EXISTS','WORKTREE_UNAVAILABLE','WORKTREE_CONFLICT','WORKTREE_SETUP','PROJECT_UNVERIFIED',
 'CONFIRM_REQUIRED','TASK_CHANGED','CREATE_UNCERTAIN','DUPLICATE','RUN_UNCERTAIN','ROUTE_REFUSED','NOT_AUTHOR','REFUSED','CHANGED','TAKEN','HIDDEN_TEXT',
 'NO_RUN','DERIVED_WAIT','NOT_ALLOWED','GONE',
-'EXT_NEEDS','EXT_MISSING','EXT_UNSUPPORTED','EXT_FAILED','EXT_ANSWER','EXT_LARGE','EXT_FILE','EXT_NONE','EXT_FULL',
+'LINE_TOO_LONG','EXT_NEEDS','EXT_MISSING','EXT_UNSUPPORTED','EXT_FAILED','EXT_ANSWER','EXT_LARGE','EXT_FILE','EXT_NONE','EXT_FULL',
 'PROGRAM_MISSING','PROGRAM_UNSUPPORTED','TOO_LARGE',
 ]);
 const NEW_CAPS = ['directory','reply','resolve','deleteComment','labels','assign','create','cliScan','cliRun',
@@ -2696,7 +2705,7 @@ return {key:f.key,group:f.group,ok:f.ok,uses:[...f.uses],missing:[...f.missing]}
 const out = {version:r.version,fingerprint,scannedAt:at,partial:r.partial === true,nodes,features};
 if(typeof r.built === 'string' && /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d)?Z)?$/.test(r.built)) out.built = r.built;
 if(typeof r.platform === 'string' && /^[a-z0-9_]{1,24}\/[a-z0-9_]{1,24}$/i.test(r.platform)) out.platform = r.platform;
-if(typeof r.location === 'string' && plain(r.location,300) && /^(?:~|\/)/.test(r.location)) out.location = r.location;
+if(typeof r.location === 'string' && plain(r.location,300) && (/^(?:~|\/)/.test(r.location) || windowsPath(r.location))) out.location = r.location;
 if(Number.isSafeInteger(r.installed) && r.installed > 0) out.installed = r.installed;
 if(Array.isArray(r.unreadable) && r.unreadable.length <= 20 && r.unreadable.every(x => typeof x === 'string' && COMMAND.test(x))){
 if(r.unreadable.length) out.unreadable = [...r.unreadable];
@@ -2710,7 +2719,8 @@ const commands = Object.entries(row.commands);
 requireValue(commands.length <= 3000 && commands.every(([path,options]) => COMMAND.test(path) && (options === null || options === false || optionNames(options))),'SCHEMA_UNKNOWN');
 return {program:row.program,fingerprint:row.fingerprint,version:row.version,at:row.at,commands:Object.fromEntries(commands)};
 }
-const programAt = path => path.replace(/\/v?\d+(?:\.\d+)+[^/]*(?=\/)/gi,'/*');
+const fileIn = folder => programIn(folder).split(/[\\/]/).at(-1);
+const programAt = path => path.replace(/([\\/])v?\d+(?:\.\d+)+[^\\/]*(?=[\\/])/gi,'$1*');
 const knownOf = (seen,scan) => seen.find(row => row.program === programAt(scan.location || ''));
 const commandsOf = scan => scan.nodes.filter(n => n.leaf || n.flags || scan.unreadable?.includes(n.path));
 const offered = ({place,kind}) => place !== 'none' && (place !== 'commands' || kind !== 'blocked');
@@ -2775,7 +2785,7 @@ selected ? (en ? 'Reuse worktree' : '复用已有工作树') : (en ? 'Current fo
 const warning = dirty ? (en ? 'Uncommitted changes. Keep existing edits.' : '有未提交改动，请保留已有改动。') :
 createTree ? '' : (en ? 'Keep any local changes.' : '保留可能出现的未提交改动。');
 const destination = selected?.worktreeDir || t.id;
-const path = destination === t.id ? tail(t.id,36) : fit(t.name,16) + ' · ' + tail(destination,36);
+const path = samePlace(destination,t.id) ? tail(t.id,36) : fit(t.name,16) + ' · ' + tail(destination,36);
 const suffix = createTree && !makingBranch ? ' · ' + t.preview.checkoutKey : '';
 const ref = target + ' @ ' + head.slice(0,10) + suffix;
 const allowed = {ask:['默认权限','Ask'],auto:['自动审批','Auto'],bypassPermissions:['完全访问','Full access']}[task.permission][en ? 1 : 0];
@@ -2998,7 +3008,11 @@ return (!!this.host?.fs && !this.data) || !!this.unreadable || this.protectedIds
 pendingProject(path,{unidentifiedOnly = false} = {}){
 if(this.unreadable) return true;
 if(!path || typeof path !== 'string') return false;
-const inside = (dir) => !!dir && (dir === path || path.startsWith(dir + '/') || path.startsWith(dir + '\\'));
+const at = placeKey(path);
+const inside = (dir) => {
+const from = placeKey(dir);
+return !!dir && (from === at || at.startsWith(from + '/') || at.startsWith(from + '\\'));
+};
 return inside(this.reserving) || !!this.data?.bindings.some(b => b.pending && inside(b.projectPath) &&
 (!unidentifiedOnly || !this.receivedTask(b)));
 }
@@ -3302,7 +3316,7 @@ for(const c of candidates){
 if(c.web && c.api) c.probeId = addProbe(pick,c,info,pick.at);
 }
 view.setup = pick;
-return probeResult(info,{candidates,pickId:pick.pickId,file:'multica'});
+return probeResult(info,{candidates,pickId:pick.pickId,file:fileIn(executable.directory)});
 }
 async pickFolder(ctx,title){
 requireValue(typeof this.host.pick === 'function','UNSUPPORTED');
@@ -3316,7 +3330,7 @@ delete view.setup;
 const path = await this.pickFolder(ctx,en ? 'Choose a folder to verify the multica executable' : '选择包含 multica 的文件夹，核验可执行文件');
 requireValue(directory(path),'UNTRUSTED_BINARY');
 const found = await this.worker(ctx,'inspect',{directory:path});
-requireValue(found.file === 'multica' && fingerprint(found.fingerprint),'UNTRUSTED_BINARY');
+requireValue(found.file === fileIn(path) && fingerprint(found.fingerprint),'UNTRUSTED_BINARY');
 const pickId = opaqueId();
 const executable = {directory:path,fingerprint:found.fingerprint};
 view.setup = {pickId,at:this.now(),executable,probes:new Map()};
@@ -3324,8 +3338,13 @@ return {ok:true,file:found.file,pickId};
 }
 async checkCli(ctx,op,executable,at){
 const {en} = ctx;
-const path = executable.directory.replace(/[\\/]$/,'') + '/multica';
-const prompt = op === 'detect'
+const path = programIn(executable.directory),find = op === 'detect';
+const prompt = windowsPath(path)
+? (en ? (find ? 'Run this program offline for its help and the addresses in its profiles?' : 'Run this program offline for its version and help?')
++ " Windows has no sandbox: it runs with your account's rights, as in a terminal."
+: (find ? '信任并运行此程序，离线读取版本、帮助和各配置的 Web、API 地址？' : '信任并运行此程序，离线检查版本和帮助信息？')
++ 'Windows 没有系统沙箱，它以你的账户权限运行，和在终端里一样。')
+: find
 ? (en ? 'Run version, help and config show offline? Read only Web/API origins of default and named profiles. No network or sign-in.'
 : '离线检查版本和帮助，运行 config show 仅读取默认配置和命名配置的 Web、API 地址？不联网、不登录。')
 : (en ? 'Trust and run this executable for offline help and version checks?' : '信任并运行此程序，离线检查版本和帮助信息？');
@@ -4305,8 +4324,11 @@ return result;
 async readNews({page}){
 if(!page) return;
 const c = this.enabled && this.data.connections.find(row => row.id === this.data.active);
-const at = c ? programAt(c.directory.replace(/\/$/,'') + '/multica') : '';
-const known = c && (await this.scanFile()).seen.find(({program}) => program.startsWith('~/') ? at.endsWith(program.slice(1)) : at === program);
+const at = c ? placeKey(programAt(programIn(c.directory))) : '';
+const known = c && (await this.scanFile()).seen.find(({program}) => {
+const place = placeKey(program);
+return place.startsWith('~/') ? at.endsWith(place.slice(1)) : at === place;
+});
 const newer = !!known && known.fingerprint !== c.fingerprint,scan = newer && await this.storedScan(c.fingerprint);
 this.news = newer && (!scan || !!changesOf(scan,known));
 }
@@ -4392,7 +4414,7 @@ if(caps?.imProjects !== true) return null;
 const result = await api.imProjects();
 ctx?.check();
 if(!Array.isArray(result?.projects)) return new Set();
-return new Set(result.projects.filter(p => directory(p?.directory) && p.id === p.directory).map(p => p.directory));
+return new Set(result.projects.filter(p => directory(p?.directory) && p.id === p.directory).map(p => placeKey(p.directory)));
 } catch {
 ctx?.check();
 return new Set();
@@ -4411,12 +4433,12 @@ requireValue(Array.isArray(r?.targets),'TARGET_UNAVAILABLE');
 const visible = [];
 for(const t of r.targets){
 if(t?.kind !== kind || !(kind === 'project' ? directory(t.id) : taskId(t.id))) continue;
-if(kind === 'project' && (projectRootOf(t.id) !== t.id || (sidebar && !sidebar.has(t.id)))) continue;
+if(kind === 'project' && (projectRootOf(t.id) !== t.id || (sidebar && !sidebar.has(placeKey(t.id))))) continue;
 const id = opaqueId();
 const fallback = kind === 'project' ? (ctx.en ? 'Project' : '项目') : (ctx.en ? 'Task' : '会话');
 const name = label(t.label,1024) ? fit(t.label,120) : fallback + ' ' + (visible.length + 1);
-if(kind === 'project') projects.set(t.id,name);
-const project = projects.get(t.detail);
+if(kind === 'project') projects.set(placeKey(t.id),name);
+const project = projects.get(placeKey(t.detail));
 const item = {id,label:name,...(project && kind === 'task' ? {project} : {})};
 visible.push(item);
 choices.set(id,{kind,id:t.id,label:t.label,detail:t.detail,name,project,checkVisible:!!sidebar});
@@ -4435,7 +4457,7 @@ group.forEach((item,i) => {
 const t = choices.get(item.id);
 t.ordinal = ' #' + (i + 1);
 t.name = item.label = fit(item.label,110) + t.ordinal;
-projects.set(t.id,t.name);
+projects.set(placeKey(t.id),t.name);
 });
 }
 const tasks = await load('task');
@@ -4451,7 +4473,7 @@ return choice;
 async resolve(ctx,t,checkVisible = false){
 ctx.check();
 if(checkVisible && t.kind === 'project' && t.checkVisible){
-requireValue((await this.visibleProjects(ctx))?.has(t.id),'TARGET_UNAVAILABLE');
+requireValue((await this.visibleProjects(ctx))?.has(placeKey(t.id)),'TARGET_UNAVAILABLE');
 }
 const r = await this.host.targets.resolve({target:targetOf(t)});
 ctx.check();
@@ -4513,7 +4535,7 @@ requireValue(item.checkedOut || t.preview.worktree,'WORKTREE_UNAVAILABLE');
 const r = await this.worker(ctx,'project',{directory:t.id,existingBranch:item.branch,
 ...(item.checkedOut ? {} : {checkoutKey:t.preview.checkoutKey})});
 requireValue(r.branch === item.branch && r.head === item.head && typeof r.clean === 'boolean' &&
-(item.checkedOut ? directory(r.worktreeDir) && r.worktreeDir.startsWith('/') : r.worktreeDir === '') &&
+(item.checkedOut ? directory(r.worktreeDir) : r.worktreeDir === '') &&
 (item.worktreeDir === undefined || item.worktreeDir === r.worktreeDir),'BRANCH_CHANGED');
 return {clean:r.clean,worktreeDir:r.worktreeDir};
 }
@@ -4570,7 +4592,7 @@ if(project === 'verified' && caps.imProjects === true){
 try {
 const result = await api.imProjects();
 if(result?.ok === false || !Array.isArray(result?.projects)) project = checkFailure(result);
-else if(!result.projects.some(p => p?.id === path && p.directory === path)) project = 'inactive';
+else if(!result.projects.some(p => samePlace(p?.id,path) && samePlace(p.directory,path))) project = 'inactive';
 } catch(error){project = checkFailure(error);}
 }
 if(!Array.isArray(caps.operations) || !caps.operations.includes('get') || typeof api.get !== 'function'){
@@ -4580,11 +4602,11 @@ try {
 const task = await api.get({taskId:id});
 if(task?.ok === false || task?.taskId !== id) return {project,cwd:checkFailure(task)};
 if(task.hidden === true || task.status === 'archived' || task.status === 'deleted') project = 'inactive';
-else if(task.workspaceKind === 'dialogue' || (task.projectDir !== undefined && task.projectDir !== path)) project = 'mismatch';
+else if(task.workspaceKind === 'dialogue' || (task.projectDir !== undefined && !samePlace(task.projectDir,path))) project = 'mismatch';
 else if(project === 'verified' && (task.workspaceKind !== 'project' || task.status !== 'active' || task.hidden !== false)){
 project = 'unavailable';
 }
-const cwd = !directory(task.workingDir) ? 'unknown' : task.workingDir === path ? 'root' : 'mismatch';
+const cwd = !directory(task.workingDir) ? 'unknown' : samePlace(task.workingDir,path) ? 'root' : 'mismatch';
 return {project,cwd};
 } catch(error){return {project,cwd:checkFailure(error)};}
 }

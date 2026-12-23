@@ -17,10 +17,12 @@ import { issueMarkdown, boardHref, issueReferences } from '../shared/markdown.js
 import { worktreeName, checkoutName, generatedBranch } from '../shared/branch.js';
 import { multicaAccessLost } from '../shared/channel.js';
 import { PLACE_LOOKS } from '../shared/places.js';
+import { windowsPath } from '../shared/folders.js';
 import { Feedback, feedbackHelp } from '../../ui/feedback.js';
 import { WAIT, waitLayer, waitButton } from '../../ui/loading.js';
 import { MOTION, playMotion, stopMotion } from '../../ui/motion.js';
 import { copyText } from '../../ui/clipboard.js';
+import { copyKeyName, sendKeyName } from '../../ui/keys.js';
 import { BarSearch, findsKey, searchBar } from '../../ui/searchbar.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -196,6 +198,7 @@ const errors = {
   COMMENT_UNCERTAIN: ['评论可能已发送。请打开该任务刷新讨论核对，避免重复发送。', 'The comment may have been posted. Refresh the discussion and check before posting again.'],
   COMMENT_CHECK_FAILED: ['未能核对目标任务，评论未发送。', 'Could not verify the destination. No comment was sent.'],
   EDIT_UNCERTAIN: ['未确认修改，请打开网页版核对。', 'Change unconfirmed. Check the issue.'],
+  LINE_TOO_LONG: ['内容太长，这台 Windows 电脑一次传不过去。请缩短后再试。', 'Too long to hand to a program on Windows at once. Shorten it and try again.'],
   EDIT_CHECK_FAILED: ['修改前无法复核任务，未提交修改。', 'Could not recheck the issue. Nothing was changed.'],
   CONFIRM_REQUIRED: ['这条命令可能修改数据，请先确认。', 'This command may change data. Confirm it first.'],
   CREATE_UNCERTAIN: ['新建结果未确认。请刷新列表核对，避免重复新建。', 'Creation unconfirmed. Refresh the list before creating again.'],
@@ -409,7 +412,7 @@ function validOrigin(value) {
 
 const validProfile = (v) => typeof v === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(v) && !v.includes('..');
 const profileLabel = (t, v) => v === null ? t('CLI 默认配置', 'CLI default') : v;
-const picked = ({ pickId }) => pickId ? { pickId } : {};
+const picked = ({ pickId, file }) => pickId ? { pickId, file } : {};
 
 // The pages that the frame round the panel lists, in its order. `on`: whether this
 // connection has it. `at`: whether it is on show. `marks`: its numbers, `n` records and `badge` of them waiting for the
@@ -3110,7 +3113,7 @@ export class MulticaPanel {
       detailRow('API', s.api) + detailRow(t('配置', 'Profile'), profileLabel(t, s.profile));
     if (!p) {
       const choose = s.pickId ? t('重新选择', 'Choose again') : t('选择所在目录', 'Choose folder');
-      const picker = `<div class="mc-picker">${row(button('pick', choose, '', 'folder'), s.pickId ? stamp('multica') : '')}</div>`;
+      const picker = `<div class="mc-picker">${row(button('pick', choose, '', 'folder'), s.pickId ? stamp(s.file === 'multica.exe' ? s.file : 'multica') : '')}</div>`;
       const useDefault = s.profile === null;
       const profile = `<label class="mc-default"><input type="checkbox" data-mc="default-profile" ${useDefault ? 'checked' : ''}>
         ${t('使用 CLI 默认配置', 'Use CLI default')}</label>`;
@@ -3125,7 +3128,7 @@ export class MulticaPanel {
         actions(button('probe', t('检查本机 CLI', 'Check local CLI'), 'mc-primary', 'next')),
         title(t('连接前准备', 'Before connecting')) +
         hint(t('地址请填完整协议和域名，省略路径和参数。API 地址用于核对，不能覆盖当前配置。', 'Include the protocol and host only. The expected API origin is used for verification and never overrides the profile.')) +
-        hint(t('选择 macOS 原生 multica 可执行文件的实际目录。暂不支持软链接、脚本、应用包或可被他人写入的目录。', 'Select the actual folder of the trusted macOS multica binary. Symlinks, scripts, app bundles and folders writable by others are unsupported.')) +
+        hint(t('选择 multica 程序本身所在的文件夹（Windows 上是 multica.exe）。暂不支持链接、脚本、应用包、网络位置或可被他人写入的文件夹。', 'Select the folder of the multica program itself (multica.exe on Windows). Links, scripts, app bundles, network locations and folders writable by others are unsupported.')) +
         info(t('不用填写密码或令牌。下一步由你决定是否联网核对身份。', 'No passwords or tokens. You decide whether to verify online in the next step.')) +
         (s.recheck ? '' : this.localEntry()));
     }
@@ -4173,7 +4176,7 @@ export class MulticaPanel {
     return `<div class="mc-desc mc-desc-editing">${note}<textarea class="mc-desc-input" data-field="desc-body" rows="8" spellcheck="false" aria-autocomplete="list" ` +
       `aria-label="${t('描述（Markdown）', 'Description (Markdown)')}" placeholder="${t('用 Markdown 写描述', 'Write the description in Markdown')}${this.caps.directory ? t('，输入 @ 提及成员或智能体', ', type @ to mention') : ''}"${can ? '' : ' readonly'}></textarea>` +
       `<div class="mc-desc-tools">${at}<span class="mc-notify mc-desc-notify">${this.descNotify(s)}</span><span class="mc-grow"></span>` +
-      `<span class="mc-over" role="status"${over > 0 ? '' : ' hidden'}>${over > 0 ? t(`超出 ${over} 字`, `${over} characters over`) : ''}</span><kbd aria-hidden="true">⌘ ↵</kbd>` +
+      `<span class="mc-over" role="status"${over > 0 ? '' : ' hidden'}>${over > 0 ? t(`超出 ${over} 字`, `${over} characters over`) : ''}</span><kbd aria-hidden="true">${sendKeyName(true)}</kbd>` +
       `${button('desc-cancel', t('取消', 'Cancel'), 'mc-small')}${button('desc-save', t('保存', 'Save'), 'mc-small mc-primary', '', can && over <= 0 ? '' : 'disabled')}</div>${ask}</div>`;
   }
 
@@ -5289,7 +5292,7 @@ export class MulticaPanel {
       <div class="mc-create-main"><input type="text" class="mc-create-title" data-field="create-title" maxlength="200" placeholder="${t('标题', 'Title')}" aria-label="${t('标题', 'Title')}" autocomplete="off">
         <textarea class="mc-create-body" data-field="create-body" rows="7" maxlength="10000" placeholder="${t('描述（可选）', 'Description (optional)')}${at}" aria-label="${t('描述', 'Description')}"></textarea></div>
       <div class="mc-create-pills">${pills}</div>
-      <footer class="mc-create-foot"><span class="mc-hint">${t('⌘↵ 创建', '⌘↵ to create')}</span><span class="mc-grow"></span>
+      <footer class="mc-create-foot"><span class="mc-hint">${sendKeyName()} ${t('创建', 'to create')}</span><span class="mc-grow"></span>
         ${button('create-cancel', t('取消', 'Cancel'), 'mc-small')}${button('create-submit', t('创建', 'Create'), 'mc-small mc-primary', '', s.title.trim() ? '' : 'disabled')}</footer></section></div>`;
   }
 
@@ -5413,7 +5416,7 @@ export class MulticaPanel {
   // What the page is drawn with. The extensions draw themselves once for the page and the bar over it.
   cliOptions() {
     const { t, cli, active: c } = this;
-    return { connection: { workspace: c.workspace, profile: profileLabel(t, c.profile), path: cli.scan?.location },
+    return { connection: { workspace: c.workspace, profile: profileLabel(t, c.profile), path: cli.scan?.location, windows: c.windows },
       scannable: !!this.caps.cliScan, goes: place => this.hasPlace(place), away: cli.away,
       split: (list, record, open) => split(list, record, open, { width: this.layout.width, hidden: false }, t), search: label => this.searchBox('cli-', label) };
   }
@@ -5444,7 +5447,7 @@ export class MulticaPanel {
   cliInput() {
     const v = this.cli?.view, node = this.cliNode(v?.selected), help = node && v.help[node.path];
     if (!node || !v.run || v.run.path !== node.path || !help || help.ok === false || help.pending) return null;
-    return cliRunInput(node, help, v.run.values);
+    return cliRunInput(node, help, v.run.values, this.active?.windows);
   }
 
   // Reads the help of the command on show unless it was read, and again when somebody left while it was being read.
@@ -5625,7 +5628,7 @@ export class MulticaPanel {
       const ticket = this.copyTicket = {};
       return copyText(this.root.ownerDocument, text, this.root).then(ok => {
         if (this.copyTicket === ticket && this.live && this.page === 'cli') {
-          this.message(ok ? t('已复制。', 'Copied.') : t('未能复制，请选中文字后按 ⌘C。', 'Copy failed. Select the text and press ⌘C.'), ok ? 'success' : 'warn');
+          this.message(ok ? t('已复制。', 'Copied.') : t(`未能复制，请选中文字后按 ${copyKeyName()}。`, `Copy failed. Select the text and press ${copyKeyName()}.`), ok ? 'success' : 'warn');
         }
       });
     }
@@ -5721,7 +5724,7 @@ export class MulticaPanel {
     const projectId = e.projects[e.projectId].id;
     return this.run('project', { projectId, branchId: option.id }, a => {
       if (a.branch !== option.branch || a.checkedOut !== option.checkedOut || typeof a.clean !== 'boolean' ||
-          typeof a.worktreeDir !== 'string' || !a.worktreeDir.startsWith('/') || !a.commit) {
+          typeof a.worktreeDir !== 'string' || !(a.worktreeDir.startsWith('/') || windowsPath(a.worktreeDir)) || !a.commit) {
         e.branchIndex = '';
         this.render('[data-field="branchIndex"]', false);
         return this.invalid('branchIndex', t(...errors.BRANCH_CHANGED));

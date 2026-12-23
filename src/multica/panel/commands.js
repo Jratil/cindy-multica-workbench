@@ -118,13 +118,25 @@ export function cliSearch(tree, query) {
 }
 
 const SAFE = /^[\p{L}\p{N}_@%+=:,./-]+$/u;
-const quote = (v) => (SAFE.test(v) ? v : `'${v.replace(/'/g, "'\\''")}'`);
+const posix = (v) => (SAFE.test(v) ? v : `'${v.replace(/'/g, "'\\''")}'`);
+// PowerShell reads a comma as a list, has uses of its own for "-" and "@" at the start of a word, and takes every curly
+// single quote for a straight one.
+const PLAIN = /^[\p{L}\p{N}_+./][\p{L}\p{N}_@%+=:./-]*$/u;
+function powerShell(v) {
+  if (PLAIN.test(v)) return v;
+  // The one that comes with Windows puts double quotes round words with a blank and leaves the rest to whoever writes the
+  // line: a double quote needs a backslash, and backslashes before one have to be doubled.
+  const inner = v.replace(/(\\*)"/g, '$1$1\\"');
+  return `'${(/\s/.test(v) ? inner.replace(/\\+$/, '$&$&') : inner).replace(/['\u2018-\u201b]/g, '$&$&')}'`;
+}
 
 /**
- * The command line as shown and copied, quoted for a POSIX shell: `multica <path> <args> <flags>`, a switch (`true`) as its
- * name alone. Positional values that start with "-" go after "--" so the CLI does not read them as flags.
+ * The command line as shown and copied, quoted for the shell of the computer it is of (`windows`: PowerShell, else a POSIX
+ * one): `multica <path> <args> <flags>`, a switch (`true`) as its name alone. Positional values that start with "-" go after
+ * "--" so the CLI does not read them as flags.
  */
-export function cliCommandLine(path, args, flags) {
+export function cliCommandLine(path, args, flags, windows = false) {
+  const quote = windows ? powerShell : posix;
   const opts = Object.entries(flags).flatMap(([name, value]) => (value === true ? ['--' + name] : ['--' + name, quote(value)]));
   const dash = args.some((a) => a.startsWith('-'));
   return ['multica', path, ...(dash ? [...opts, '--'] : []), ...args.map(quote), ...(dash ? [] : opts)].join(' ');
@@ -139,9 +151,9 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
  * What the form values run: `{args, flags, line, ready, missing, invalid, at}`. Values are trimmed, empty ones left out (an
  * empty optional argument only at the end), a variadic argument splits on spaces, comma lists are tidied, numbers checked.
  * Flags follow the help's order. `line` is what the bar and the confirmation show, `at` the selector of the first field that
- * is missing or wrong. `help` is null while it is still being read.
+ * is missing or wrong. `help` is null while it is still being read, and `windows` says for which shell the line is.
  */
-export function cliRunInput(node, help, values) {
+export function cliRunInput(node, help, values, windows) {
   const missing = [], invalid = [], args = [], flags = {}, spots = new Map();
   const note = (list, label, spot) => { list.push(label); spots.set(label, spot); };
   const specs = help?.args || [];
@@ -173,7 +185,7 @@ export function cliRunInput(node, help, values) {
     flags[f.name] = f.type === 'strings' ? value.split(',').map((x) => x.trim()).filter(Boolean).join(',') : value;
   }
   const ready = !!help && !missing.length && !invalid.length;
-  return { args, flags, line: cliCommandLine(node.path, args, flags), ready, missing, invalid, at: spots.get([...missing, ...invalid][0]) || '' };
+  return { args, flags, line: cliCommandLine(node.path, args, flags, windows), ready, missing, invalid, at: spots.get([...missing, ...invalid][0]) || '' };
 }
 
 const kindMark = (kind, t) => (kind === 'change' || kind === 'blocked'
@@ -254,7 +266,7 @@ export function cliFormHtml(node, help, run, t, more) {
  * being read, a command does not run yet.
  */
 export function cliFootHtml(node, help, run, t, opts) {
-  const kind = cliKind(node, help), { line, ready, missing, invalid } = cliRunInput(node, help, valuesOf(node, run)), at = attr('data-path', node.path);
+  const kind = cliKind(node, help), { line, ready, missing, invalid } = cliRunInput(node, help, valuesOf(node, run), opts.connection.windows), at = attr('data-path', node.path);
   // A read the service still wants confirmed (it judged the command again) gets the same question.
   if (kind !== 'blocked' && run?.path === node.path && run.confirm) {
     const { workspace: ws } = opts.connection;
@@ -517,7 +529,7 @@ export function cliBarHtml(scan, view, t, opts) {
  * it for the next drawing.
  *
  * `opts`: `split(list, record, open)` draws the window's two columns and `search(label)` its search field. `connection` has
- * the profile, the workspace and the path of the program for its card. `goes(place)` says whether the window has the page of
+ * the profile, the workspace, the path of the program for its card and whether that is on Windows. `goes(place)` says whether the window has the page of
  * a place, so that a link leads there (`cli-go`), and `away` that the way back from the command leads to another page.
  * `extensions` is the last tab, drawn by its own module (`{count, bar, body}`); it is the only one of a CLI that cannot be
  * scanned (`scannable`).

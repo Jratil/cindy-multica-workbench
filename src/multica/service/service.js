@@ -8,7 +8,7 @@ import { MULTICA_FREE, multicaAccessLost } from '../shared/channel.js';
 import { ExtensionService } from '../extensions/service.js';
 import { AreaService } from '../areas/service.js';
 import { worktreeName, generatedBranch, projectCheckout } from '../shared/branch.js';
-import { projectRootOf } from '../shared/folders.js';
+import { placeKey, programIn, projectRootOf, samePlace, windowsPath } from '../shared/folders.js';
 
 const { record, label, plain, origin, profile, capabilities, fingerprint, directory, taskId, uuid, key } = multicaData;
 const ERRORS = new Set([
@@ -19,7 +19,7 @@ const ERRORS = new Set([
   'BRANCH_INVALID', 'BRANCH_EXISTS', 'WORKTREE_UNAVAILABLE', 'WORKTREE_CONFLICT', 'WORKTREE_SETUP', 'PROJECT_UNVERIFIED',
   'CONFIRM_REQUIRED', 'TASK_CHANGED', 'CREATE_UNCERTAIN', 'DUPLICATE', 'RUN_UNCERTAIN', 'ROUTE_REFUSED', 'NOT_AUTHOR', 'REFUSED', 'CHANGED', 'TAKEN', 'HIDDEN_TEXT',
   'NO_RUN', 'DERIVED_WAIT', 'NOT_ALLOWED', 'GONE',
-  'EXT_NEEDS', 'EXT_MISSING', 'EXT_UNSUPPORTED', 'EXT_FAILED', 'EXT_ANSWER', 'EXT_LARGE', 'EXT_FILE', 'EXT_NONE', 'EXT_FULL',
+  'LINE_TOO_LONG', 'EXT_NEEDS', 'EXT_MISSING', 'EXT_UNSUPPORTED', 'EXT_FAILED', 'EXT_ANSWER', 'EXT_LARGE', 'EXT_FILE', 'EXT_NONE', 'EXT_FULL',
   'PROGRAM_MISSING', 'PROGRAM_UNSUPPORTED', 'TOO_LARGE',
 ]);
 // The capabilities that the directory and the help scan look at again.
@@ -515,7 +515,7 @@ function scanOf(r, fingerprint, at) {
   const out = { version: r.version, fingerprint, scannedAt: at, partial: r.partial === true, nodes, features };
   if (typeof r.built === 'string' && /^\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d)?Z)?$/.test(r.built)) out.built = r.built;
   if (typeof r.platform === 'string' && /^[a-z0-9_]{1,24}\/[a-z0-9_]{1,24}$/i.test(r.platform)) out.platform = r.platform;
-  if (typeof r.location === 'string' && plain(r.location, 300) && /^(?:~|\/)/.test(r.location)) out.location = r.location;
+  if (typeof r.location === 'string' && plain(r.location, 300) && (/^(?:~|\/)/.test(r.location) || windowsPath(r.location))) out.location = r.location;
   if (Number.isSafeInteger(r.installed) && r.installed > 0) out.installed = r.installed;
   if (Array.isArray(r.unreadable) && r.unreadable.length <= 20 && r.unreadable.every(x => typeof x === 'string' && COMMAND.test(x))) {
     if (r.unreadable.length) out.unreadable = [...r.unreadable];
@@ -533,9 +533,12 @@ function seenOf(row) {
   return { program: row.program, fingerprint: row.fingerprint, version: row.version, at: row.at, commands: Object.fromEntries(commands) };
 }
 
+// The name of the program's file in a folder.
+const fileIn = folder => programIn(folder).split(/[\\/]/).at(-1);
+
 // One program is what lies in one place, whichever connection uses it and whatever build it is. Some package
 // managers keep each version in a folder of its own: the number in the path is left out.
-const programAt = path => path.replace(/\/v?\d+(?:\.\d+)+[^/]*(?=\/)/gi, '/*');
+const programAt = path => path.replace(/([\\/])v?\d+(?:\.\d+)+[^\\/]*(?=[\\/])/gi, '$1*');
 const knownOf = (seen, scan) => seen.find(row => row.program === programAt(scan.location || ''));
 // What runs: also a group with a usage of its own, whose options the scan names then, and a command without a help
 // page. In a partial scan, others without a page were just not read.
@@ -613,7 +616,7 @@ function taskConfirmation(en, { t, target, head, source, task, text, dirty, crea
   const warning = dirty ? (en ? 'Uncommitted changes. Keep existing edits.' : '有未提交改动，请保留已有改动。') :
     createTree ? '' : (en ? 'Keep any local changes.' : '保留可能出现的未提交改动。');
   const destination = selected?.worktreeDir || t.id;
-  const path = destination === t.id ? tail(t.id, 36) : fit(t.name, 16) + ' · ' + tail(destination, 36);
+  const path = samePlace(destination, t.id) ? tail(t.id, 36) : fit(t.name, 16) + ' · ' + tail(destination, 36);
   const suffix = createTree && !makingBranch ? ' · ' + t.preview.checkoutKey : '';
   const ref = target + ' @ ' + head.slice(0, 10) + suffix;
   const allowed = { ask: ['默认权限', 'Ask'], auto: ['自动审批', 'Auto'], bypassPermissions: ['完全访问', 'Full access'] }[task.permission][en ? 1 : 0];
@@ -894,7 +897,11 @@ export class MulticaService {
   pendingProject(path, { unidentifiedOnly = false } = {}) {
     if (this.unreadable) return true;
     if (!path || typeof path !== 'string') return false;
-    const inside = (dir) => !!dir && (dir === path || path.startsWith(dir + '/') || path.startsWith(dir + '\\'));
+    const at = placeKey(path);
+    const inside = (dir) => {
+      const from = placeKey(dir);
+      return !!dir && (from === at || at.startsWith(from + '/') || at.startsWith(from + '\\'));
+    };
     return inside(this.reserving) || !!this.data?.bindings.some(b => b.pending && inside(b.projectPath) &&
       (!unidentifiedOnly || !this.receivedTask(b)));
   }
@@ -1253,7 +1260,7 @@ export class MulticaService {
       if (c.web && c.api) c.probeId = addProbe(pick, c, info, pick.at);
     }
     view.setup = pick;
-    return probeResult(info, { candidates, pickId: pick.pickId, file: 'multica' });
+    return probeResult(info, { candidates, pickId: pick.pickId, file: fileIn(executable.directory) });
   }
 
   async pickFolder(ctx, title) {
@@ -1269,7 +1276,7 @@ export class MulticaService {
     const path = await this.pickFolder(ctx, en ? 'Choose a folder to verify the multica executable' : '选择包含 multica 的文件夹，核验可执行文件');
     requireValue(directory(path), 'UNTRUSTED_BINARY');
     const found = await this.worker(ctx, 'inspect', { directory: path });
-    requireValue(found.file === 'multica' && fingerprint(found.fingerprint), 'UNTRUSTED_BINARY');
+    requireValue(found.file === fileIn(path) && fingerprint(found.fingerprint), 'UNTRUSTED_BINARY');
     const pickId = opaqueId();
     const executable = { directory: path, fingerprint: found.fingerprint };
     view.setup = { pickId, at: this.now(), executable, probes: new Map() };
@@ -1278,8 +1285,14 @@ export class MulticaService {
 
   async checkCli(ctx, op, executable, at) {
     const { en } = ctx;
-    const path = executable.directory.replace(/[\\/]$/, '') + '/multica';
-    const prompt = op === 'detect'
+    const path = programIn(executable.directory), find = op === 'detect';
+    // The digest and enough of the path have to fit beside it, so on Windows the question itself is short.
+    const prompt = windowsPath(path)
+      ? (en ? (find ? 'Run this program offline for its help and the addresses in its profiles?' : 'Run this program offline for its version and help?')
+          + " Windows has no sandbox: it runs with your account's rights, as in a terminal."
+        : (find ? '信任并运行此程序，离线读取版本、帮助和各配置的 Web、API 地址？' : '信任并运行此程序，离线检查版本和帮助信息？')
+          + 'Windows 没有系统沙箱，它以你的账户权限运行，和在终端里一样。')
+      : find
       ? (en ? 'Run version, help and config show offline? Read only Web/API origins of default and named profiles. No network or sign-in.'
         : '离线检查版本和帮助，运行 config show 仅读取默认配置和命名配置的 Web、API 地址？不联网、不登录。')
       : (en ? 'Trust and run this executable for offline help and version checks?' : '信任并运行此程序，离线检查版本和帮助信息？');
@@ -2381,8 +2394,11 @@ export class MulticaService {
   async readNews({ page }) {
     if (!page) return;
     const c = this.enabled && this.data.connections.find(row => row.id === this.data.active);
-    const at = c ? programAt(c.directory.replace(/\/$/, '') + '/multica') : '';
-    const known = c && (await this.scanFile()).seen.find(({ program }) => program.startsWith('~/') ? at.endsWith(program.slice(1)) : at === program);
+    const at = c ? placeKey(programAt(programIn(c.directory))) : '';
+    const known = c && (await this.scanFile()).seen.find(({ program }) => {
+      const place = placeKey(program);
+      return place.startsWith('~/') ? at.endsWith(place.slice(1)) : at === place;
+    });
     const newer = !!known && known.fingerprint !== c.fingerprint, scan = newer && await this.storedScan(c.fingerprint);
     this.news = newer && (!scan || !!changesOf(scan, known));
   }
@@ -2485,7 +2501,7 @@ export class MulticaService {
       const result = await api.imProjects();
       ctx?.check();
       if (!Array.isArray(result?.projects)) return new Set();
-      return new Set(result.projects.filter(p => directory(p?.directory) && p.id === p.directory).map(p => p.directory));
+      return new Set(result.projects.filter(p => directory(p?.directory) && p.id === p.directory).map(p => placeKey(p.directory)));
     } catch {
       ctx?.check();
       return new Set();
@@ -2505,12 +2521,12 @@ export class MulticaService {
       const visible = [];
       for (const t of r.targets) {
         if (t?.kind !== kind || !(kind === 'project' ? directory(t.id) : taskId(t.id))) continue;
-        if (kind === 'project' && (projectRootOf(t.id) !== t.id || (sidebar && !sidebar.has(t.id)))) continue;
+        if (kind === 'project' && (projectRootOf(t.id) !== t.id || (sidebar && !sidebar.has(placeKey(t.id))))) continue;
         const id = opaqueId();
         const fallback = kind === 'project' ? (ctx.en ? 'Project' : '项目') : (ctx.en ? 'Task' : '会话');
         const name = label(t.label, 1024) ? fit(t.label, 120) : fallback + ' ' + (visible.length + 1);
-        if (kind === 'project') projects.set(t.id, name);
-        const project = projects.get(t.detail);
+        if (kind === 'project') projects.set(placeKey(t.id), name);
+        const project = projects.get(placeKey(t.detail));
         const item = { id, label: name, ...(project && kind === 'task' ? { project } : {}) };
         visible.push(item);
         choices.set(id, { kind, id: t.id, label: t.label, detail: t.detail, name, project, checkVisible: !!sidebar });
@@ -2531,7 +2547,7 @@ export class MulticaService {
         const t = choices.get(item.id);
         t.ordinal = ' #' + (i + 1);
         t.name = item.label = fit(item.label, 110) + t.ordinal;
-        projects.set(t.id, t.name);
+        projects.set(placeKey(t.id), t.name);
       });
     }
     const tasks = await load('task');
@@ -2549,7 +2565,7 @@ export class MulticaService {
   async resolve(ctx, t, checkVisible = false) {
     ctx.check();
     if (checkVisible && t.kind === 'project' && t.checkVisible) {
-      requireValue((await this.visibleProjects(ctx))?.has(t.id), 'TARGET_UNAVAILABLE');
+      requireValue((await this.visibleProjects(ctx))?.has(placeKey(t.id)), 'TARGET_UNAVAILABLE');
     }
     const r = await this.host.targets.resolve({ target: targetOf(t) });
     ctx.check();
@@ -2617,7 +2633,7 @@ export class MulticaService {
     const r = await this.worker(ctx, 'project', { directory: t.id, existingBranch: item.branch,
       ...(item.checkedOut ? {} : { checkoutKey: t.preview.checkoutKey }) });
     requireValue(r.branch === item.branch && r.head === item.head && typeof r.clean === 'boolean' &&
-      (item.checkedOut ? directory(r.worktreeDir) && r.worktreeDir.startsWith('/') : r.worktreeDir === '') &&
+      (item.checkedOut ? directory(r.worktreeDir) : r.worktreeDir === '') &&
       (item.worktreeDir === undefined || item.worktreeDir === r.worktreeDir), 'BRANCH_CHANGED');
     return { clean: r.clean, worktreeDir: r.worktreeDir };
   }
@@ -2684,7 +2700,7 @@ export class MulticaService {
       try {
         const result = await api.imProjects();
         if (result?.ok === false || !Array.isArray(result?.projects)) project = checkFailure(result);
-        else if (!result.projects.some(p => p?.id === path && p.directory === path)) project = 'inactive';
+        else if (!result.projects.some(p => samePlace(p?.id, path) && samePlace(p.directory, path))) project = 'inactive';
       } catch (error) { project = checkFailure(error); }
     }
     if (!Array.isArray(caps.operations) || !caps.operations.includes('get') || typeof api.get !== 'function') {
@@ -2694,11 +2710,11 @@ export class MulticaService {
       const task = await api.get({ taskId: id });
       if (task?.ok === false || task?.taskId !== id) return { project, cwd: checkFailure(task) };
       if (task.hidden === true || task.status === 'archived' || task.status === 'deleted') project = 'inactive';
-      else if (task.workspaceKind === 'dialogue' || (task.projectDir !== undefined && task.projectDir !== path)) project = 'mismatch';
+      else if (task.workspaceKind === 'dialogue' || (task.projectDir !== undefined && !samePlace(task.projectDir, path))) project = 'mismatch';
       else if (project === 'verified' && (task.workspaceKind !== 'project' || task.status !== 'active' || task.hidden !== false)) {
         project = 'unavailable';
       }
-      const cwd = !directory(task.workingDir) ? 'unknown' : task.workingDir === path ? 'root' : 'mismatch';
+      const cwd = !directory(task.workingDir) ? 'unknown' : samePlace(task.workingDir, path) ? 'root' : 'mismatch';
       return { project, cwd };
     } catch (error) { return { project, cwd: checkFailure(error) }; }
   }

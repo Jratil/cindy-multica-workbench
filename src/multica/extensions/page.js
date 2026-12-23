@@ -352,9 +352,10 @@ const addHtml = (offers, t) => `<div class="mc-xp-main" data-mc-scroll="extm-add
 const emptyHtml = (title, body, more) => `<div class="mc-xp-empty"><span class="mc-xp-ic">${icon('box')}</span><b>${title}</b><p>${body}</p><div>${more}</div></div>`;
 
 /**
- * The tab for `data` (the service's list, null before its first answer) and the view state of manage.js: `{sel, adding, offer, confirm,
- * want, drafts, states, error}`. Returns `{count, bar, body}`: the number on the tab, what stands right of the tabs, and
- * everything below them. `link(url)` numbers a web address the panel can open, `now` is the clock.
+ * The tab for `data` (the service's list, null before its first answer, `absent` where the system has no extensions) and the
+ * view state of manage.js: `{sel, adding, offer, confirm, want, drafts, states, error}`. Returns `{count, bar, body}`: the
+ * number on the tab, what stands right of the tabs, and everything below them. `link(url)` numbers a web address the panel
+ * can open, `now` is the clock.
  */
 export function extensionTabParts(data, v, t, { link = () => -1, now = Date.now() } = {}) {
   const o = { link, now, offers: data?.offers };
@@ -362,6 +363,10 @@ export function extensionTabParts(data, v, t, { link = () => -1, now = Date.now(
     return { count: '', bar: '', body: v.error ?
       emptyHtml(esc(t('没读出扩展', 'Extensions not loaded')), esc(v.error), btn('extm-refresh', t('重试', 'Retry'), 'mc-primary', 'refresh')) :
       `<div class="mc-xp-empty mc-xp-wait" role="status"><i class="co-wait-ring" aria-hidden="true"></i><p>${esc(t('正在读取扩展…', 'Loading extensions…'))}</p></div>` };
+  }
+  if (data.absent) {
+    return { count: '', bar: '', body: emptyHtml(esc(t('扩展还不能在 Windows 上用', 'Extensions are not available on Windows yet')),
+      esc(t('它的程序只在系统沙箱里运行，Windows 没有沙箱。', 'Their programs only run in a system sandbox, which Windows does not have.')), '') };
   }
   const { offers } = data;
   // The service lists an approved file that this version refuses with an empty one in its place and the reason.

@@ -225,7 +225,7 @@ test('the length of a line is counted with its quotes and backslashes', () => {
     [['x.exe', 'a\\\\b c'], 'x.exe "a\\\\b c"'], [['x.exe', 'a\nb'], 'x.exe a\nb']]) assert.equal(lineLength(args), line.length + 1, line);
 });
 
-const layout = (...roots) => Object.fromEntries(roots.flatMap(root => [[root + '\\cmd\\git.exe', stat()], [root + '\\mingw64\\bin\\git.exe', stat()]]));
+const layout = (...roots) => Object.fromEntries(roots.flatMap(root => [[root + '\\cmd\\git.exe', stat()], [root + '\\etc\\gitconfig', stat()]]));
 
 test('Git is looked for where it is installed, then on the search path, and only as a whole', async () => {
   const find = (files, more, real) => create({ env: { ...env, ...more }, fs: disk(files, real) }).git();
@@ -333,13 +333,19 @@ test('with a program that takes too long goes everything it started', windowsPro
 });
 
 test('something a program leaves behind does not keep its answer', windowsProgram, async (t) => {
-  const folder = await temporary(t), program = await compile(path.join(folder, 'devtool')), child = path.join(folder, 'child');
-  const started = Date.now();
-  const { code, stdout } = await isolation.launch(program, ['do', 'leave', '60000', child, 'say', 'done'], 30000, 65536);
-  assert.ok(Date.now() - started < 15000, `${Date.now() - started} ms`);
-  assert.deepEqual([code, stdout.endsWith('done')], [0, true]);
-  assert.ok(await until(async () => alive(Number(await fs.readFile(child, 'utf8').catch(() => 0)))), 'it goes on');
-  process.kill(Number(await fs.readFile(child, 'utf8')), 'SIGKILL');
+  const folder = await temporary(t), program = await compile(path.join(folder, 'devtool')), note = path.join(folder, 'child');
+  const child = async () => Number(await fs.readFile(note, 'utf8').catch(() => 0));
+  try {
+    const started = Date.now();
+    const { code, stdout } = await isolation.launch(program, ['do', 'leave', '60000', note, 'say', 'done'], 30000, 65536);
+    assert.ok(Date.now() - started < 10000, `${Date.now() - started} ms`);
+    assert.deepEqual([code, stdout.includes('done')], [0, true]);
+    assert.ok(await until(async () => alive(await child())), 'it goes on');
+  } finally {
+    // Its file cannot be removed before it is over.
+    if (alive(await child())) process.kill(await child(), 'SIGKILL');
+    await until(async () => !alive(await child()));
+  }
 });
 
 test('a file that is no program for this computer does not start', onWindows, async (t) => {

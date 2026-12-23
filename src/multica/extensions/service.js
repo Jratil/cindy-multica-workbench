@@ -6,6 +6,7 @@ import { extensionArgs, extensionChanges, extensionLeaf, extensionLine, extensio
   readExtension } from './format.js';
 import { ExtensionStore, EXT_LIMITS } from './store.js';
 import { multicaData } from '../service/store.js';
+import { windowsPath } from '../shared/folders.js';
 
 const { record, plain, directory, fingerprint } = multicaData;
 // How long an answer is given again without a new run, and how long a shown command may still be run.
@@ -127,6 +128,11 @@ export class ExtensionService {
     const c = this.board.active(p.connectionId);
     requireValue((NAMED[op] || []).every(name => typeof p[name] === 'string' && !!p[name]) &&
       ['check', 'fresh'].every(name => p[name] === undefined || typeof p[name] === 'boolean'));
+    // Windows has no sandbox to shut their programs in. No file is read there, and an issue has none of them.
+    if (windowsPath(c.directory)) {
+      requireValue(['extensions', 'extensionIssue'].includes(op), 'UNSUPPORTED');
+      return op === 'extensions' ? { ok: true, items: [], offers: [], absent: true } : { ok: true, sections: [] };
+    }
     await this.load();
     ctx.check();
     switch (op) {

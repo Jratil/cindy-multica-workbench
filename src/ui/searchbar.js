@@ -1,5 +1,6 @@
 // The search of a page: a field in its top bar, or where the bar is narrow a button there that opens it in a box under the bar. The page
 // moves down for the box, so that it covers nothing, and a press beside it leaves it open: 「取消」, Escape and the button close it.
+import { findKeyName } from './keys.js';
 
 const GLASS = 'M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M10.5 10.5l3 3';
 const glass = `<svg class="mc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${GLASS}"/></svg>`;
@@ -7,9 +8,6 @@ const GAP = 8; // px round the box
 
 /** Whether a key opens the search: ⌘F or Ctrl+F, and ⌘K or Ctrl+K. */
 export const findsKey = (ev) => (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && /^[fk]$/i.test(ev.key || '');
-
-/** What that key is called on this computer. */
-export const findKeyName = (platform = globalThis.navigator?.platform) => (/^(mac|iphone|ipad)|darwin/i.test(platform || '') ? '⌘F' : 'Ctrl+F');
 
 /**
  * Its markup, all text ready for it: the `label` it is known by, `clear` and `cancel`. `act` is the attribute that names what a button does:

@@ -4,7 +4,7 @@
 /** The board's window. A module may only import from modules listed before it. */
 export const PAGE_MODULES = [
   'shared/util', 'ui/clipboard', 'ui/motion', 'ui/placement', 'ui/loading', 'ui/notice-stack', 'ui/feedback',
-  'ui/searchbar', 'multica/shared/channel', 'multica/shared/toolresult', 'multica/shared/places', 'multica/panel/link',
+  'ui/keys', 'ui/searchbar', 'multica/shared/channel', 'multica/shared/toolresult', 'multica/shared/places', 'multica/shared/folders', 'multica/panel/link',
   'multica/shared/markdown', 'multica/panel/composer', 'multica/shared/branch', 'multica/shared/fields',
   'multica/panel/editor', 'multica/panel/sections', 'multica/panel/commands', 'multica/extensions/format',
   'multica/extensions/section', 'multica/extensions/issueview', 'multica/extensions/page', 'multica/extensions/manage',

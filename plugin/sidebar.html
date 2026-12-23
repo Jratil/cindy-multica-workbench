@@ -2590,13 +2590,21 @@ tip.remove();
 return {Feedback,feedbackHelp};
 })();
 
+// ---- ui/keys.js ----
+const {findKeyName,sendKeyName,copyKeyName} = (function(){
+const apple = (platform) => /^(mac|iphone|ipad)|darwin/i.test(platform || '');
+const findKeyName = (platform = globalThis.navigator?.platform) => (apple(platform) ? '⌘F' : 'Ctrl+F');
+const sendKeyName = (alone = false,platform = globalThis.navigator?.platform) => (!apple(platform) ? 'Ctrl+↵' : alone ? '⌘ ↵' : '⌘↵');
+const copyKeyName = (platform = globalThis.navigator?.platform) => (apple(platform) ? '⌘C' : 'Ctrl+C');
+return {findKeyName,sendKeyName,copyKeyName};
+})();
+
 // ---- ui/searchbar.js ----
-const {findsKey,findKeyName,searchBar,BarSearch} = (function(){
+const {findsKey,searchBar,BarSearch} = (function(){
 const GLASS = 'M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M10.5 10.5l3 3';
 const glass = `<svg class="mc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${GLASS}"/></svg>`;
 const GAP = 8;
 const findsKey = (ev) => (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && /^[fk]$/i.test(ev.key || '');
-const findKeyName = (platform = globalThis.navigator?.platform) => (/^(mac|iphone|ipad)|darwin/i.test(platform || '') ? '⌘F' : 'Ctrl+F');
 function searchBar({act,field,opens = 'find',ends = 'find-end',clears,label,clear,cancel}){
 return `<div class="mc-search"><button type="button" class="mc-ibtn mc-find" ${act}="${opens}" aria-expanded="false" aria-label="${label}" title="${label} (${findKeyName()})">${glass}</button>` +
 `<div class="mc-find-box"><div class="mc-find-field">${glass}<input type="text" class="mc-search-input" ${field} aria-label="${label}" placeholder="${label}" autocomplete="off" spellcheck="false">` +
@@ -2664,7 +2672,7 @@ this.page.classList.toggle('mc-find-room',out);
 this.page.classList.toggle('mc-finding',front);
 }
 }
-return {findsKey,findKeyName,searchBar,BarSearch};
+return {findsKey,searchBar,BarSearch};
 })();
 
 // ---- multica/shared/channel.js ----
@@ -2800,6 +2808,21 @@ workspace:[['工作区','Workspace'],2,'M2.6 4.6h6M11.4 4.6h2M9.9 3.1v3M2.6 11.4
 cli:[['命令行','Commands'],PLACE_FOOT,'M2.4 3h11.2v10H2.4zM4.8 6l2 2-2 2M8.4 10h2.6'],
 };
 return {PLACE_FOOT,PLACE_LOOKS};
+})();
+
+// ---- multica/shared/folders.js ----
+const {projectRootOf,windowsPath,programIn,placeKey,samePlace} = (function(){
+const WORKTREE = /^(.+?)[\\/]+(?:\.(?:cindy-|xdt-)?worktrees|\.claude[\\/]+worktrees)[\\/]+[^\\/]/;
+function projectRootOf(workingDir){
+if(typeof workingDir !== 'string' || !workingDir) return '';
+const m = WORKTREE.exec(workingDir);
+return (m ? m[1] : workingDir).replace(/[\\/]+$/,'');
+}
+const windowsPath = (path) => typeof path === 'string' && /^(?:[A-Za-z]:[\\/]|~\\)/.test(path);
+const programIn = (folder) => folder.replace(/[\\/]$/,'') + (windowsPath(folder) ? '\\multica.exe' : '/multica');
+const placeKey = (path) => (windowsPath(path) ? path.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase() : path);
+const samePlace = (a,b) => placeKey(a) === placeKey(b);
+return {projectRootOf,windowsPath,programIn,placeKey,samePlace};
 })();
 
 // ---- multica/panel/link.js ----
@@ -3290,7 +3313,7 @@ return `<div class="mc-composer"${busy ? ' aria-busy="true"' : ''}>` + (reply ? 
 `${icon('at','M10.6 8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0v1.1a1.9 1.9 0 0 0 3.8 0V8A6.4 6.4 0 1 0 11 13.4')}</button>` +
 (heard && `<span class="mc-notify">${heard}</span>`) +
 `<span class="mc-send-row">${over > 0 ? `<span class="mc-over" role="status">${t('超出 ' + over + ' 字',over + ' characters over')}</span>` : ''}` +
-'<kbd aria-hidden="true">⌘ ↵</kbd><button type="button" class="mc-send" data-mc="comment" aria-keyshortcuts="Meta+Enter Control+Enter"' +
+`<kbd aria-hidden="true">${sendKeyName(true)}</kbd><button type="button" class="mc-send" data-mc="comment" aria-keyshortcuts="Meta+Enter Control+Enter"` +
 `${off || !text.trim() || over > 0 ? ' disabled' : ''}>${busy ? t('发送中…','Sending…') : t('发送','Send')}</button></span></div></div>`;
 }
 return {COMMENT_MAX,mentionQuery,mentionOptions,insertMention,syncMentions,composeBody,heardHtml,pickerHtml,composerHtml};
@@ -3734,15 +3757,22 @@ for(const node of tree.children) visit(node,[],false);
 return show;
 }
 const SAFE = /^[\p{L}\p{N}_@%+=:,./-]+$/u;
-const quote = (v) => (SAFE.test(v) ? v : `'${v.replace(/'/g,"'\\''")}'`);
-function cliCommandLine(path,args,flags){
+const posix = (v) => (SAFE.test(v) ? v : `'${v.replace(/'/g,"'\\''")}'`);
+const PLAIN = /^[\p{L}\p{N}_+./][\p{L}\p{N}_@%+=:./-]*$/u;
+function powerShell(v){
+if(PLAIN.test(v)) return v;
+const inner = v.replace(/(\\*)"/g,'$1$1\\"');
+return `'${(/\s/.test(v) ? inner.replace(/\\+$/,'$&$&') : inner).replace(/['\u2018-\u201b]/g,'$&$&')}'`;
+}
+function cliCommandLine(path,args,flags,windows = false){
+const quote = windows ? powerShell : posix;
 const opts = Object.entries(flags).flatMap(([name,value]) => (value === true ? ['--' + name] : ['--' + name,quote(value)]));
 const dash = args.some((a) => a.startsWith('-'));
 return ['multica',path,...(dash ? [...opts,'--'] : []),...args.map(quote),...(dash ? [] : opts)].join(' ');
 }
 const formFlags = (help,kind) => (help?.flags || []).filter((f) => !MANAGED.has(f.name) && !f.name.endsWith('-stdin') && (!f.blocked || kind === 'blocked'));
 const CONTROL = /[\u0000-\u001f\u007f]/;
-function cliRunInput(node,help,values){
+function cliRunInput(node,help,values,windows){
 const missing = [],invalid = [],args = [],flags = {},spots = new Map();
 const note = (list,label,spot) => {list.push(label); spots.set(label,spot);};
 const specs = help?.args || [];
@@ -3774,7 +3804,7 @@ if(CONTROL.test(value) || (f.type === 'int' && !/^[-+]?\d+$/.test(value)) ||
 flags[f.name] = f.type === 'strings' ? value.split(',').map((x) => x.trim()).filter(Boolean).join(',') : value;
 }
 const ready = !!help && !missing.length && !invalid.length;
-return {args,flags,line:cliCommandLine(node.path,args,flags),ready,missing,invalid,at:spots.get([...missing,...invalid][0]) || ''};
+return {args,flags,line:cliCommandLine(node.path,args,flags,windows),ready,missing,invalid,at:spots.get([...missing,...invalid][0]) || ''};
 }
 const kindMark = (kind,t) => (kind === 'change' || kind === 'blocked'
 ? `<span class="cli-sym cli-${kind}" role="img"${attr('aria-label',t(...KINDS[kind]))}${attr('title',t(...KINDS[kind]))}>${icon(kind === 'change' ? 'pen' : 'ban')}</span>` : '');
@@ -3822,7 +3852,7 @@ return `<div class="cli-form">${front || (rest.length || cliKind(node,help) === 
 (rest.length ? fold('cli-more',more,front ? t('其他参数','Other options') : t('参数','Options'),rest.length,set && !more ? `<span class="cli-set">${esc(t(`填了 ${set} 个`,`${set} set`))}</span>` : '') + (more ? `<div class="cli-rest">${grid(rest)}</div>` : '') : '') + '</div>';
 }
 function cliFootHtml(node,help,run,t,opts){
-const kind = cliKind(node,help),{line,ready,missing,invalid} = cliRunInput(node,help,valuesOf(node,run)),at = attr('data-path',node.path);
+const kind = cliKind(node,help),{line,ready,missing,invalid} = cliRunInput(node,help,valuesOf(node,run),opts.connection.windows),at = attr('data-path',node.path);
 if(kind !== 'blocked' && run?.path === node.path && run.confirm){
 const {workspace:ws} = opts.connection;
 return `<div class="cli-confirm" role="group"${attr('aria-label',t('确认运行','Confirm run'))}><p>${esc(t(`可能修改「${ws}」的数据，确认运行？`,`May change data in ${ws}. Run it?`))}</p><code data-cli-line>${lineHtml(line)}</code><div class="cli-acts">` +
@@ -5384,6 +5414,10 @@ return {count:'',bar:'',body:v.error ?
 emptyHtml(esc(t('没读出扩展','Extensions not loaded')),esc(v.error),btn('extm-refresh',t('重试','Retry'),'mc-primary','refresh')) :
 `<div class="mc-xp-empty mc-xp-wait" role="status"><i class="co-wait-ring" aria-hidden="true"></i><p>${esc(t('正在读取扩展…','Loading extensions…'))}</p></div>`};
 }
+if(data.absent){
+return {count:'',bar:'',body:emptyHtml(esc(t('扩展还不能在 Windows 上用','Extensions are not available on Windows yet')),
+esc(t('它的程序只在系统沙箱里运行，Windows 没有沙箱。','Their programs only run in a system sandbox, which Windows does not have.')),'')};
+}
 const {offers} = data;
 const items = data.items.map((x) => (x.problem ? {...x,ext:null} : x));
 const count = items.length || '';
@@ -5516,13 +5550,13 @@ return visit === this.visit && panel.live ? answer || {ok:false,error:'UNKNOWN'}
 }
 take(answer){
 const before = shape(this.data);
-const {items,offers} = answer;
+const {items,offers,absent} = answer;
 for(const x of [...items,...offers]) for(const [command,state] of Object.entries(x.programs || {})) this.found.set(command,state);
 const known = (x) => {
 const names = x.programs ? [] : (x.ext?.programs || []).map((p) => p.command).filter((name) => this.found.has(name));
 return names.length ? {...x,programs:Object.fromEntries(names.map((name) => [name,this.found.get(name)]))} : x;
 };
-this.data = {items:items.map(known),offers:offers.map(known)};
+this.data = {items:items.map(known),offers:offers.map(known),...(absent && {absent})};
 this.error = '';
 if(!this.offer) this.view.offer = '';
 if(!this.item(this.view.confirm)) this.view.confirm = '';
@@ -5722,7 +5756,7 @@ const {t} = panel;
 const ticket = panel.copyTicket = {};
 const copied = !!text && await copyText(panel.root.ownerDocument,text,panel.root);
 if(ticket !== panel.copyTicket || visit !== this.visit || !this.shown) return;
-this.tell(copied ? t('已复制。','Copied.') : t('未能复制，请选中文字后按 ⌘C。','Copy failed. Select the text and press ⌘C.'),copied ? 'success' : 'warn');
+this.tell(copied ? t('已复制。','Copied.') : t(`未能复制，请选中文字后按 ${copyKeyName()}。`,`Copy failed. Select the text and press ${copyKeyName()}.`),copied ? 'success' : 'warn');
 }
 edit(el,left){
 const at = el.dataset.key || '';
@@ -6128,14 +6162,14 @@ const cancel = pressHtml('ar-cancel',t('取消','Cancel')),save = pressHtml('ar-
 if(f.place === 'text'){
 const [x] = fields;
 return `<div class="mc-desc mc-desc-editing" data-form="${f.n}">${note}<textarea class="mc-desc-input" data-field="ar-f-${esc(x.name)}" rows="8" spellcheck="false"${attr('aria-label',o.w(x.label) + ' (Markdown)')}></textarea>` +
-`<div class="mc-desc-tools"><span class="mc-hint">Markdown</span><span class="mc-grow"></span><kbd aria-hidden="true">⌘ ↵</kbd>${cancel}${save}</div>${peek && `<div class="ar-below">${peek}</div>`}${asked}</div>`;
+`<div class="mc-desc-tools"><span class="mc-hint">Markdown</span><span class="mc-grow"></span><kbd aria-hidden="true">${sendKeyName(true)}</kbd>${cancel}${save}</div>${peek && `<div class="ar-below">${peek}</div>`}${asked}</div>`;
 }
 const more = spare.length ? `<button type="button" class="mc-btn mc-small mc-ghost ar-wide" data-mc="ar-wide" aria-expanded="${!!f.wide}">${o.icon(f.wide ? 'caret' : 'chev')}<span>${t('其他选项','Other options')}</span>` +
 `<span class="mc-n">${spare.length}</span></button>${f.wide ? `<div class="ar-spare">${drawn(spare)}</div>` : ''}` : '';
 if(f.place === 'pop') return `<div class="mc-menu mc-propform" role="dialog"${attr('aria-label',title)} data-form="${f.n}">${note}${drawn(fields)}${more}<div class="mc-row mc-actions">${cancel}${save}</div></div>`;
 return `<div class="mc-cover"><section class="mc-create" role="dialog" aria-modal="true" aria-labelledby="ar-form-title" data-form="${f.n}"><header class="mc-create-head"><b id="ar-form-title">${esc(title)}</b><span class="mc-grow"></span>` +
 `<button type="button" class="mc-ibtn mc-sm" data-mc="ar-cancel"${attr('aria-label',t('关闭','Close'))}>${o.icon('close')}</button></header><div class="ar-fields">${note}${drawn(fields)}${more}</div>${asked}` +
-`<footer class="mc-create-foot"><span class="mc-hint">${t(`⌘↵ ${go}`,`⌘↵ to ${go.toLowerCase()}`)}</span><span class="mc-grow"></span>${cancel}${save}</footer></section></div>`;
+`<footer class="mc-create-foot"><span class="mc-hint">${sendKeyName()} ${t(go,`to ${go.toLowerCase()}`)}</span><span class="mc-grow"></span>${cancel}${save}</footer></section></div>`;
 }
 return {some,all,change,areaTools,pressHtml,askHtml,waitHtml,errorHtml,stateHtml,rowHtml,nested,groupHtml,grouped,filtersHtml,tabsHtml,tabRowHtml,chipHtml,headHtml,lineHtml,sectionHtml,factHtml,cronParts,formHtml};
 })();
@@ -8731,6 +8765,7 @@ BUSY:['上次操作还在处理或确认间隔过短，请稍后再试。','Stil
 COMMENT_UNCERTAIN:['评论可能已发送。请打开该任务刷新讨论核对，避免重复发送。','The comment may have been posted. Refresh the discussion and check before posting again.'],
 COMMENT_CHECK_FAILED:['未能核对目标任务，评论未发送。','Could not verify the destination. No comment was sent.'],
 EDIT_UNCERTAIN:['未确认修改，请打开网页版核对。','Change unconfirmed. Check the issue.'],
+LINE_TOO_LONG:['内容太长，这台 Windows 电脑一次传不过去。请缩短后再试。','Too long to hand to a program on Windows at once. Shorten it and try again.'],
 EDIT_CHECK_FAILED:['修改前无法复核任务，未提交修改。','Could not recheck the issue. Nothing was changed.'],
 CONFIRM_REQUIRED:['这条命令可能修改数据，请先确认。','This command may change data. Confirm it first.'],
 CREATE_UNCERTAIN:['新建结果未确认。请刷新列表核对，避免重复新建。','Creation unconfirmed. Refresh the list before creating again.'],
@@ -8908,7 +8943,7 @@ u.port !== '0' && !u.hostname.endsWith('.') && !u.hostname.includes('..');
 }
 const validProfile = (v) => typeof v === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(v) && !v.includes('..');
 const profileLabel = (t,v) => v === null ? t('CLI 默认配置','CLI default') : v;
-const picked = ({pickId}) => pickId ? {pickId} : {};
+const picked = ({pickId,file}) => pickId ? {pickId,file} : {};
 const areaPlace = (key,rare = false) => ({key,on:p => p.areas.pages().includes(key) && (!rare || p.areas.asked),at:p => p.page === 'area' && p.areas.view.page === key,
 marks:p => p.areas.marks(key),go:(p,{tab,id},here) => p.areas.visit(tab || key,id,here)});
 const PLACES = [
@@ -11308,7 +11343,7 @@ const connection = detailRow(t('名称','Name'),s.name) + detailRow(t('网页','
 detailRow('API',s.api) + detailRow(t('配置','Profile'),profileLabel(t,s.profile));
 if(!p){
 const choose = s.pickId ? t('重新选择','Choose again') : t('选择所在目录','Choose folder');
-const picker = `<div class="mc-picker">${row(button('pick',choose,'','folder'),s.pickId ? stamp('multica') : '')}</div>`;
+const picker = `<div class="mc-picker">${row(button('pick',choose,'','folder'),s.pickId ? stamp(s.file === 'multica.exe' ? s.file : 'multica') : '')}</div>`;
 const useDefault = s.profile === null;
 const profile = `<label class="mc-default"><input type="checkbox" data-mc="default-profile" ${useDefault ? 'checked' : ''}>
         ${t('使用 CLI 默认配置','Use CLI default')}</label>`;
@@ -11323,7 +11358,7 @@ field('api',t('预期 API 地址 · HTTPS','Expected API origin · HTTPS'),280) 
 actions(button('probe',t('检查本机 CLI','Check local CLI'),'mc-primary','next')),
 title(t('连接前准备','Before connecting')) +
 hint(t('地址请填完整协议和域名，省略路径和参数。API 地址用于核对，不能覆盖当前配置。','Include the protocol and host only. The expected API origin is used for verification and never overrides the profile.')) +
-hint(t('选择 macOS 原生 multica 可执行文件的实际目录。暂不支持软链接、脚本、应用包或可被他人写入的目录。','Select the actual folder of the trusted macOS multica binary. Symlinks, scripts, app bundles and folders writable by others are unsupported.')) +
+hint(t('选择 multica 程序本身所在的文件夹（Windows 上是 multica.exe）。暂不支持链接、脚本、应用包、网络位置或可被他人写入的文件夹。','Select the folder of the multica program itself (multica.exe on Windows). Links, scripts, app bundles, network locations and folders writable by others are unsupported.')) +
 info(t('不用填写密码或令牌。下一步由你决定是否联网核对身份。','No passwords or tokens. You decide whether to verify online in the next step.')) +
 (s.recheck ? '' : this.localEntry()));
 }
@@ -12228,7 +12263,7 @@ const at = this.caps.directory ? `<button type="button" class="mc-cbtn" data-mc=
 return `<div class="mc-desc mc-desc-editing">${note}<textarea class="mc-desc-input" data-field="desc-body" rows="8" spellcheck="false" aria-autocomplete="list" ` +
 `aria-label="${t('描述（Markdown）','Description (Markdown)')}" placeholder="${t('用 Markdown 写描述','Write the description in Markdown')}${this.caps.directory ? t('，输入 @ 提及成员或智能体',', type @ to mention') : ''}"${can ? '' : ' readonly'}></textarea>` +
 `<div class="mc-desc-tools">${at}<span class="mc-notify mc-desc-notify">${this.descNotify(s)}</span><span class="mc-grow"></span>` +
-`<span class="mc-over" role="status"${over > 0 ? '' : ' hidden'}>${over > 0 ? t(`超出 ${over} 字`,`${over} characters over`) : ''}</span><kbd aria-hidden="true">⌘ ↵</kbd>` +
+`<span class="mc-over" role="status"${over > 0 ? '' : ' hidden'}>${over > 0 ? t(`超出 ${over} 字`,`${over} characters over`) : ''}</span><kbd aria-hidden="true">${sendKeyName(true)}</kbd>` +
 `${button('desc-cancel',t('取消','Cancel'),'mc-small')}${button('desc-save',t('保存','Save'),'mc-small mc-primary','',can && over <= 0 ? '' : 'disabled')}</div>${ask}</div>`;
 }
 paintDescTools(){
@@ -13236,7 +13271,7 @@ return `<div class="mc-cover"><section class="mc-create" role="dialog" aria-moda
       <div class="mc-create-main"><input type="text" class="mc-create-title" data-field="create-title" maxlength="200" placeholder="${t('标题','Title')}" aria-label="${t('标题','Title')}" autocomplete="off">
         <textarea class="mc-create-body" data-field="create-body" rows="7" maxlength="10000" placeholder="${t('描述（可选）','Description (optional)')}${at}" aria-label="${t('描述','Description')}"></textarea></div>
       <div class="mc-create-pills">${pills}</div>
-      <footer class="mc-create-foot"><span class="mc-hint">${t('⌘↵ 创建','⌘↵ to create')}</span><span class="mc-grow"></span>
+      <footer class="mc-create-foot"><span class="mc-hint">${sendKeyName()} ${t('创建','to create')}</span><span class="mc-grow"></span>
         ${button('create-cancel',t('取消','Cancel'),'mc-small')}${button('create-submit',t('创建','Create'),'mc-small mc-primary','',s.title.trim() ? '' : 'disabled')}</footer></section></div>`;
 }
 pickCreate(key,item){
@@ -13343,7 +13378,7 @@ if(a.partial) this.message(this.t('命令较多，只扫描了一部分。','Onl
 }
 cliOptions(){
 const {t,cli,active:c} = this;
-return {connection:{workspace:c.workspace,profile:profileLabel(t,c.profile),path:cli.scan?.location},
+return {connection:{workspace:c.workspace,profile:profileLabel(t,c.profile),path:cli.scan?.location,windows:c.windows},
 scannable:!!this.caps.cliScan,goes:place => this.hasPlace(place),away:cli.away,
 split:(list,record,open) => split(list,record,open,{width:this.layout.width,hidden:false},t),search:label => this.searchBox('cli-',label)};
 }
@@ -13366,7 +13401,7 @@ return this.cli?.scan?.nodes.find(n => n.path === path) || null;
 cliInput(){
 const v = this.cli?.view,node = this.cliNode(v?.selected),help = node && v.help[node.path];
 if(!node || !v.run || v.run.path !== node.path || !help || help.ok === false || help.pending) return null;
-return cliRunInput(node,help,v.run.values);
+return cliRunInput(node,help,v.run.values,this.active?.windows);
 }
 showHelp(then){
 const {tab,selected,help} = this.cli.view;
@@ -13517,7 +13552,7 @@ if(!text) return;
 const ticket = this.copyTicket = {};
 return copyText(this.root.ownerDocument,text,this.root).then(ok => {
 if(this.copyTicket === ticket && this.live && this.page === 'cli'){
-this.message(ok ? t('已复制。','Copied.') : t('未能复制，请选中文字后按 ⌘C。','Copy failed. Select the text and press ⌘C.'),ok ? 'success' : 'warn');
+this.message(ok ? t('已复制。','Copied.') : t(`未能复制，请选中文字后按 ${copyKeyName()}。`,`Copy failed. Select the text and press ${copyKeyName()}.`),ok ? 'success' : 'warn');
 }
 });
 }
@@ -13603,7 +13638,7 @@ if(!option?.id) return;
 const projectId = e.projects[e.projectId].id;
 return this.run('project',{projectId,branchId:option.id},a => {
 if(a.branch !== option.branch || a.checkedOut !== option.checkedOut || typeof a.clean !== 'boolean' ||
-typeof a.worktreeDir !== 'string' || !a.worktreeDir.startsWith('/') || !a.commit){
+typeof a.worktreeDir !== 'string' || !(a.worktreeDir.startsWith('/') || windowsPath(a.worktreeDir)) || !a.commit){
 e.branchIndex = '';
 this.render('[data-field="branchIndex"]',false);
 return this.invalid('branchIndex',t(...errors.BRANCH_CHANGED));

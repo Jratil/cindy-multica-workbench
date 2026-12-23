@@ -1,6 +1,7 @@
 // Private data of the logic page. Only the store knows this file. Never persist a request,
 // its text, a CLI response, a list of targets or a page of issues.
 import { worktreeName, projectCheckout } from '../shared/branch.js';
+import { windowsPath } from '../shared/folders.js';
 
 const FILE = 'multica.json';
 // The help scans of a CLI, by binary fingerprint, and the commands the owner has seen of
@@ -56,6 +57,8 @@ function connection(c, internal) {
     directory(dir) && fingerprint(hash) && uuid(actorId) && uuid(workspaceId));
   const out = { id, name, web, api, profile: p, user, workspace, capabilities: capabilities(c.capabilities) };
   if (internal) Object.assign(out, { directory: dir, fingerprint: hash, actorId, workspaceId });
+  // The page never gets the folder. What it says and copies depends on the system, though.
+  else if (windowsPath(dir)) out.windows = true;
   return out;
 }
 

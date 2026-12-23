@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openPage } from '../helpers/minidom.js';
-import { BarSearch, findsKey, findKeyName, searchBar } from '../../src/ui/searchbar.js';
+import { BarSearch, findsKey, searchBar } from '../../src/ui/searchbar.js';
+import { copyKeyName, findKeyName, sendKeyName } from '../../src/ui/keys.js';
 
 /** A bar with a search over a page with one button. `wide`: the field stands in the bar. `at` and `covered` are what is on show. */
 function stage({ wide = false, search = true } = {}) {
@@ -28,6 +29,8 @@ test('⌘F and Ctrl+F open the search, ⌘K and Ctrl+K as well; nothing else doe
   assert.deepEqual(['f', 'F', 'k', 'K'].flatMap((k) => [key(k, { metaKey: true }), key(k, { ctrlKey: true })]), Array(8).fill(true));
   assert.deepEqual([key('f'), key('f', { metaKey: true, shiftKey: true }), key('f', { ctrlKey: true, altKey: true }), key('g', { metaKey: true }), key('', { metaKey: true }), findsKey({ metaKey: true })], Array(6).fill(false));
   assert.deepEqual(['MacIntel', 'iPhone', 'iPad', 'darwin', 'Win32', 'Linux x86_64', ''].map((p) => findKeyName(p)), ['⌘F', '⌘F', '⌘F', '⌘F', 'Ctrl+F', 'Ctrl+F', 'Ctrl+F']);
+  // The others go by the same keyboard: sending in a sentence and on a key of its own, and copying.
+  assert.deepEqual(['MacIntel', 'Win32'].map((p) => [sendKeyName(false, p), sendKeyName(true, p), copyKeyName(p)]), [['⌘↵', '⌘ ↵', '⌘C'], ['Ctrl+↵', 'Ctrl+↵', 'Ctrl+C']]);
 });
 
 test('its parts say what they do, in the attribute the page goes by', () => {

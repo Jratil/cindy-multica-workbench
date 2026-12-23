@@ -3,6 +3,7 @@
 // background and before the CLI was ever scanned.
 import { mcActions } from '../panel/editor.js';
 import { copyText } from '../../ui/clipboard.js';
+import { copyKeyName } from '../../ui/keys.js';
 import { WAIT, waitButton } from '../../ui/loading.js';
 import { extensionText } from './format.js';
 import { mcxHref } from './section.js';
@@ -152,13 +153,13 @@ export class ExtensionManage {
   // Every answer brings the whole list. One that did not look for the programs keeps what is known of them.
   take(answer) {
     const before = shape(this.data);
-    const { items, offers } = answer;
+    const { items, offers, absent } = answer;
     for (const x of [...items, ...offers]) for (const [command, state] of Object.entries(x.programs || {})) this.found.set(command, state);
     const known = (x) => {
       const names = x.programs ? [] : (x.ext?.programs || []).map((p) => p.command).filter((name) => this.found.has(name));
       return names.length ? { ...x, programs: Object.fromEntries(names.map((name) => [name, this.found.get(name)])) } : x;
     };
-    this.data = { items: items.map(known), offers: offers.map(known) };
+    this.data = { items: items.map(known), offers: offers.map(known), ...(absent && { absent }) };
     this.error = '';
     if (!this.offer) this.view.offer = '';
     if (!this.item(this.view.confirm)) this.view.confirm = '';
@@ -392,7 +393,7 @@ export class ExtensionManage {
     const ticket = panel.copyTicket = {};
     const copied = !!text && await copyText(panel.root.ownerDocument, text, panel.root);
     if (ticket !== panel.copyTicket || visit !== this.visit || !this.shown) return;
-    this.tell(copied ? t('已复制。', 'Copied.') : t('未能复制，请选中文字后按 ⌘C。', 'Copy failed. Select the text and press ⌘C.'), copied ? 'success' : 'warn');
+    this.tell(copied ? t('已复制。', 'Copied.') : t(`未能复制，请选中文字后按 ${copyKeyName()}。`, `Copy failed. Select the text and press ${copyKeyName()}.`), copied ? 'success' : 'warn');
   }
 
   // ── Settings: kept while typed, saved when the field is left or Enter is pressed ──

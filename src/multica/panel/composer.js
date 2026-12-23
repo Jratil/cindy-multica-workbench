@@ -2,6 +2,7 @@
 // { text, caret, mentions: [{ kind, id, name }] }; a comment has replyTo: null | { id, author, excerpt } besides. Kinds are
 // member, agent and squad, with UUID ids, and all (id `all`).
 import { mentionMarkup, BOT_GLYPH } from '../shared/markdown.js';
+import { sendKeyName } from '../../ui/keys.js';
 
 // The longest comment body (Markdown, mention links included) the board accepts from here.
 export const COMMENT_MAX = 10000;
@@ -153,6 +154,6 @@ export function composerHtml({ text, mentions, replyTo: reply }, t, { placeholde
     `${icon('at', 'M10.6 8a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0v1.1a1.9 1.9 0 0 0 3.8 0V8A6.4 6.4 0 1 0 11 13.4')}</button>` +
     (heard && `<span class="mc-notify">${heard}</span>`) +
     `<span class="mc-send-row">${over > 0 ? `<span class="mc-over" role="status">${t('超出 ' + over + ' 字', over + ' characters over')}</span>` : ''}` +
-    '<kbd aria-hidden="true">⌘ ↵</kbd><button type="button" class="mc-send" data-mc="comment" aria-keyshortcuts="Meta+Enter Control+Enter"' +
+    `<kbd aria-hidden="true">${sendKeyName(true)}</kbd><button type="button" class="mc-send" data-mc="comment" aria-keyshortcuts="Meta+Enter Control+Enter"` +
     `${off || !text.trim() || over > 0 ? ' disabled' : ''}>${busy ? t('发送中…', 'Sending…') : t('发送', 'Send')}</button></span></div></div>`;
 }

@@ -177,14 +177,13 @@ function create({ fs = files, env = process.env, spawn = child_process.spawn } =
 
   // ---- Git ----
 
-  // Git for Windows, by the folders it is made of: a `git.exe` that only passes a call on to another program has no others.
+  // Git for Windows, which has its settings beside it. A `git.exe` that only passes a call on to another program has none.
   async function gitIn(folder) {
     try {
       const file = await fs.realpath(path.join(folder, 'cmd', 'git.exe'));
       checkFolder(path.dirname(file));
-      const parts = await Promise.all(['mingw64', 'clangarm64', 'mingw32'].map(part =>
-        fs.lstat(path.join(file, '..', '..', part, 'bin', 'git.exe')).then(stat => stat.isFile(), () => false)));
-      return parts.includes(true) && (await fs.lstat(file)).isFile() ? file : null;
+      const parts = await Promise.all([file, path.join(file, '..', '..', 'etc', 'gitconfig')].map(part => fs.lstat(part)));
+      return parts.every(stat => stat.isFile()) ? file : null;
     } catch { return null; }
   }
 

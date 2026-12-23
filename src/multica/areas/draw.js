@@ -2,6 +2,7 @@
 // the tools of the page. Text is escaped here. Only what a view calls `html`, `mark` or `tabs` is markup already.
 import { mcAvatar, mcStatusIcon } from '../panel/editor.js';
 import { dayWords, dateWords, timeWords, spanWords, cronWords, localZone } from './words.js';
+import { sendKeyName } from '../../ui/keys.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const attr = (name, value) => ` ${name}="${esc(value)}"`;
@@ -311,12 +312,12 @@ export function formHtml(o, f, { title, fields, spare, go, note = '', peek = '',
   if (f.place === 'text') {
     const [x] = fields;
     return `<div class="mc-desc mc-desc-editing" data-form="${f.n}">${note}<textarea class="mc-desc-input" data-field="ar-f-${esc(x.name)}" rows="8" spellcheck="false"${attr('aria-label', o.w(x.label) + ' (Markdown)')}></textarea>` +
-      `<div class="mc-desc-tools"><span class="mc-hint">Markdown</span><span class="mc-grow"></span><kbd aria-hidden="true">⌘ ↵</kbd>${cancel}${save}</div>${peek && `<div class="ar-below">${peek}</div>`}${asked}</div>`;
+      `<div class="mc-desc-tools"><span class="mc-hint">Markdown</span><span class="mc-grow"></span><kbd aria-hidden="true">${sendKeyName(true)}</kbd>${cancel}${save}</div>${peek && `<div class="ar-below">${peek}</div>`}${asked}</div>`;
   }
   const more = spare.length ? `<button type="button" class="mc-btn mc-small mc-ghost ar-wide" data-mc="ar-wide" aria-expanded="${!!f.wide}">${o.icon(f.wide ? 'caret' : 'chev')}<span>${t('其他选项', 'Other options')}</span>` +
     `<span class="mc-n">${spare.length}</span></button>${f.wide ? `<div class="ar-spare">${drawn(spare)}</div>` : ''}` : '';
   if (f.place === 'pop') return `<div class="mc-menu mc-propform" role="dialog"${attr('aria-label', title)} data-form="${f.n}">${note}${drawn(fields)}${more}<div class="mc-row mc-actions">${cancel}${save}</div></div>`;
   return `<div class="mc-cover"><section class="mc-create" role="dialog" aria-modal="true" aria-labelledby="ar-form-title" data-form="${f.n}"><header class="mc-create-head"><b id="ar-form-title">${esc(title)}</b><span class="mc-grow"></span>` +
     `<button type="button" class="mc-ibtn mc-sm" data-mc="ar-cancel"${attr('aria-label', t('关闭', 'Close'))}>${o.icon('close')}</button></header><div class="ar-fields">${note}${drawn(fields)}${more}</div>${asked}` +
-    `<footer class="mc-create-foot"><span class="mc-hint">${t(`⌘↵ ${go}`, `⌘↵ to ${go.toLowerCase()}`)}</span><span class="mc-grow"></span>${cancel}${save}</footer></section></div>`;
+    `<footer class="mc-create-foot"><span class="mc-hint">${sendKeyName()} ${t(go, `to ${go.toLowerCase()}`)}</span><span class="mc-grow"></span>${cancel}${save}</footer></section></div>`;
 }

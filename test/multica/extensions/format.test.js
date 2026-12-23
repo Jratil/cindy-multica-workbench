@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRng } from '../../helpers/random.js';
+import { effort } from '../../helpers/effort.js';
 import {
   EXT_FILE_LIMIT, EXT_ROWS, readExtension, extensionValue, extensionText, extensionNames, extensionArgs, extensionCommand, extensionLine,
   extensionLeaf, extensionRows, extensionChanges, extensionHost,
@@ -373,7 +374,7 @@ test('a text pattern is literal but for its numbers, and ends at letters of its 
 });
 
 test('no pattern and no long text makes the search slow', () => {
-  const started = process.cpuUsage();
+  const used = effort();
   const find = (pattern, body) => extensionValue(ext('values.req.find', ['text:' + pattern]).values[0], { body });
   assert.equal(find('AB' + '#'.repeat(78), 'AB' + '1'.repeat(200000) + 'x'), '');
   assert.equal(find('AB' + '#-'.repeat(39), 'AB' + '1-'.repeat(100000) + 'x'), '');
@@ -381,7 +382,7 @@ test('no pattern and no long text makes the search slow', () => {
   assert.equal(find('AB #', 'AB '.repeat(70000) + 'AB 5'), 'AB 5');
   // A digit behind `#` is refused in a file. Should one get here all the same, there is still one way to read it.
   assert.equal(extensionValue({ find: [{ from: 'text', arg: 'AB' + '#1'.repeat(30) }] }, { body: 'AB' + '1'.repeat(300) + 'x' }), '');
-  assert.ok(process.cpuUsage(started).user / 1000 < 1000, 'milliseconds of the processor');
+  assert.ok(used() < 10, `${used()} units of work`);
 });
 
 // ── Rows ─────────────────────────────────────────────────────────────────────────────────────────
@@ -450,7 +451,7 @@ test('a line leaves out what the answer does not have, with the separator beside
 });
 
 test('long texts are cut to their place, whole characters only, and in no time', () => {
-  const started = process.cpuUsage();
+  const used = effort();
   const show = { status: '{a}', key: '{a}', title: '{a}{a}', note: '{b} · {a}' };
   for (const a of ['x'.repeat(700000), '😀'.repeat(300000), 'x' + ' -'.repeat(300000) + 'x', 'x' + ' ·'.repeat(300000), 'a\n'.repeat(300000)]) {
     const row = shown(show, { a });
@@ -462,7 +463,7 @@ test('long texts are cut to their place, whole characters only, and in no time',
   assert.equal(shown(show, { a: '字'.repeat(60) }).status, '字'.repeat(60), 'what fits is not cut');
   assert.equal(shown({ title: '{a}' }, { a: ' '.repeat(700000) }).title, '');
   assert.equal(shown({ title: '{a}'.repeat(100) }, { a: 'ab c '.repeat(140000) }).title.length, 200, 'asked for a hundred times');
-  assert.ok(process.cpuUsage(started).user / 1000 < 1000, 'milliseconds of the processor');
+  assert.ok(used() < 10, `${used()} units of work`);
 });
 
 test('times are read as numbers, digits or written dates, in the zone they name', () => {
@@ -587,7 +588,7 @@ test('a change carries its card or button, as it will be or as it was', () => {
 // ── Anything at all ──────────────────────────────────────────────────────────────────────────────
 
 test('random files, values and answers: nothing throws, a refusal names its code and place, no value starts an option, rows stay in their lines', () => {
-  const started = process.cpuUsage();
+  const used = effort();
   const random = makeRng(20260921);
   const int = (n) => Math.floor(random() * n);
   const pick = (list) => list[int(list.length)];
@@ -684,5 +685,5 @@ test('random files, values and answers: nothing throws, a refusal names its code
     last = r.ext;
   }
   assert.ok(read > 500 && filled > 500 && drawn > 5000, `${read} files, ${filled} commands, ${drawn} rows`);
-  assert.ok(process.cpuUsage(started).user / 1000 < 2000, 'milliseconds of the processor');
+  assert.ok(used() < 20, `${used()} units of work`);
 });

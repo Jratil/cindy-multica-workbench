@@ -79,7 +79,8 @@ test('an answer still arrives when the server hangs up before it has read what i
   } });
   const { socket } = await gate.tunnel('gateway.example.test:443');
   t.after(() => socket.destroy());
-  socket.write(Buffer.alloc(16 * 1024 * 1024));
+  // In parts: Windows takes whatever comes at once off the program's hands and lets only the next one wait.
+  for (let i = 0; i < 4; i++) socket.write(Buffer.alloc(4 * 1024 * 1024));
   while (!server.writableNeedDrain) await new Promise(resolve => setImmediate(resolve));
   await new Promise(resolve => setTimeout(resolve, 50));
   assert.ok(socket.writableLength > 0, 'the program is still sending');
