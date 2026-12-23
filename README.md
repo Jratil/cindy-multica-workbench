@@ -22,7 +22,7 @@ More in [Using the workbench](docs/using.md). What it may do and what it keeps i
 
 You need macOS, Cindy 0.1.168 or later and the `multica` program, signed in.
 
-1. Best install it from Cindy's plugin marketplace: search for **Multica Workbench** under **Plugins** in Cindy. Cindy brings new versions by itself then.
+1. Best install it from Cindy's plugin marketplace: open **[Multica Workbench](https://share.cindy.app/s/7704wEJzNAB8RGSkjTJ_wAoABcv6tL-r?lang=en)** there, or search for it under **Plugins** in Cindy. Cindy brings new versions by itself then.
 2. Open **Multica Workbench** in the left navigation, or its icon at the top right of the window, and press **Enable Multica**.
 
 Without the marketplace: download `multica-workbench-<version>.cindy` from [Releases](../../releases) and open it with Cindy. New versions are up to you.

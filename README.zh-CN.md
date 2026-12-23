@@ -22,7 +22,7 @@
 
 需要 macOS、Cindy 0.1.168 或更高版本，以及已登录的 `multica` 程序。
 
-1. 最好从 Cindy 的插件市场安装：在 Cindy 的「插件」里搜索「Multica 工作台」。以后有新版，Cindy 会自动更新。
+1. 最好从 Cindy 的插件市场安装：打开 **[Multica 工作台](https://share.cindy.app/s/7704wEJzNAB8RGSkjTJ_wAoABcv6tL-r?lang=zh-CN)** 的市场页，或在 Cindy 的「插件」里搜索它。以后有新版，Cindy 会自动更新。
 2. 从左侧导航打开「Multica 工作台」，或点窗口右上角它的图标，再点「启用 Multica」。
 
 不用市场也可以：从 [Releases](../../releases) 下载 `multica-workbench-<版本>.cindy`，用 Cindy 打开。这样装的新版要自己更新。
