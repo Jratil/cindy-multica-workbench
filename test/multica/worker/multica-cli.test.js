@@ -255,8 +255,9 @@ test('only boundary colors are stripped, malformed controls and false zero exits
 });
 
 test('a partial discovery retains basic actions and never starts another command past its time budget', async () => {
+  // Every command takes a fifteenth of the time there is.
   let ticks = 0;
-  const f = fixture(false, () => Math.floor(ticks++ / 2) * 1000);
+  const f = fixture(false, () => Math.floor(ticks++ / 2) * limits.connection / 15);
   const probe = await f.probe();
   assert.equal(probe.partial, true);
   assert.equal(probe.capabilities.list, true);

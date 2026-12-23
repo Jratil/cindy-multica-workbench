@@ -236,20 +236,20 @@ test('the length of a line is counted with its quotes and backslashes', () => {
 const layout = (...roots) => Object.fromEntries(roots.flatMap(root => [[root + '\\cmd\\git.exe', stat()], [root + '\\etc\\gitconfig', stat()]]));
 
 test('Git is looked for where it is installed, then on the search path, and only as a whole', async () => {
-  const find = (files, more, real) => create({ env: { ...env, ...more }, fs: disk(files, real) }).git();
+  const find = (files, more, real) => create({ env: { ...env, ...more }, fs: disk(files, real) }).git().catch(({ code }) => code);
   const everybody = 'C:\\Program Files\\Git', own = 'C:\\Users\\Lin\\AppData\\Local\\Programs\\Git', other = 'D:\\开发 工具\\Git', scoop = 'C:\\Users\\Lin\\scoop\\apps\\git\\current';
   const PATH = 'C:\\Windows\\System32;"D:\\开发 工具\\Git\\cmd";relative\\cmd;\\\\server\\Git\\cmd';
   assert.equal(await find(layout(everybody, own, other), { PATH }), everybody + '\\cmd\\git.exe');
   assert.equal(await find(layout(own, other), { PATH }), own + '\\cmd\\git.exe');
   assert.equal(await find(layout(other), { PATH }), other + '\\cmd\\git.exe');
-  assert.equal(await find(layout(other)), null);
+  assert.equal(await find(layout(other)), 'GIT_MISSING');
   // Scoop keeps each version in a folder of its own behind a junction.
   const version = 'C:\\Users\\Lin\\scoop\\apps\\git\\2.51.0';
   assert.equal(await find(layout(version), {}, { [scoop + '\\cmd\\git.exe']: version + '\\cmd\\git.exe' }), version + '\\cmd\\git.exe');
   // A file that only passes the call on to a Git somewhere else, one on the network and a folder of that name.
-  assert.equal(await find({ 'D:\\shims\\cmd\\git.exe': stat() }, { PATH: 'D:\\shims\\cmd' }), null);
-  assert.equal(await find(layout('\\\\server\\Git'), { PATH }), null);
-  assert.equal(await find({ ...layout(everybody), [everybody + '\\cmd\\git.exe']: stat({ isFile: () => false }) }), null);
+  assert.equal(await find({ 'D:\\shims\\cmd\\git.exe': stat() }, { PATH: 'D:\\shims\\cmd' }), 'GIT_MISSING');
+  assert.equal(await find(layout('\\\\server\\Git'), { PATH }), 'GIT_MISSING');
+  assert.equal(await find({ ...layout(everybody), [everybody + '\\cmd\\git.exe']: stat({ isFile: () => false }) }), 'GIT_MISSING');
 });
 
 // What `git config` answers, and the options made of it.

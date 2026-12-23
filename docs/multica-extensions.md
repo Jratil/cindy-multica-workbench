@@ -94,7 +94,7 @@ With `ask`, a value nobody found can be typed on the issue. The plugin remembers
 
 - The file is at most 64 KB, with 4 programs, 8 cards and 8 buttons.
 - A query may take 20 seconds and a button 60. Results of a query are reused for five minutes.
-- macOS only, like the rest of the Multica connection.
+- macOS only. An extension's programs run in a sandbox, which Windows does not have.
 
 ---
 
@@ -192,4 +192,4 @@ With `ask`, a value nobody found can be typed on the issue. The plugin remembers
 
 - 文件最大 64 KB，最多 4 个程序、8 张卡片、8 个按钮。
 - 查询最长 20 秒，按钮最长 60 秒。同一个查询 5 分钟内不重复运行。
-- 和 Multica 连接一样，只支持 macOS。
+- 只支持 macOS。扩展的程序都在沙箱里运行，Windows 没有沙箱。

@@ -1,6 +1,6 @@
 {
   "name": "Multica 工作台",
-  "description": "在 Cindy 里用 Multica 看板：查任务、改字段、发评论、看智能体的运行，并把任务交给 Cindy 会话去做。通过这台 Mac 上的 multica CLI 工作。",
+  "description": "在 Cindy 里用 Multica 看板：查任务、改字段、发评论、看智能体的运行，并把任务交给 Cindy 会话去做。通过这台电脑上的 multica CLI 工作，支持 macOS 和 Windows。",
   "whenToUse": "想查看、搜索、新建、修改或评论 Multica 任务（也叫工单、issue），看智能体在任务上做了什么，或者把任务交给 Cindy 会话、绑定已有会话时。",
   "mainView": {
     "title": "Multica 工作台"

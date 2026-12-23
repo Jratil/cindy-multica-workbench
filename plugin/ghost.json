@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "multica-workbench",
   "name": "Multica Workbench",
-  "description": "Your Multica board in Cindy: read, search, edit and comment on issues, see agents and their runs, and start Cindy tasks from an issue. Works through the multica CLI on your Mac.",
+  "description": "Your Multica board in Cindy: read, search, edit and comment on issues, see agents and their runs, and start Cindy tasks from an issue. Works through the multica CLI on your computer, macOS or Windows.",
   "whenToUse": "The user wants to see, search, create, edit or comment on Multica issues, follow what agents did on them, or start or link a Cindy task for an issue.",
   "version": "0.1.0",
   "releaseNotes": "First version.",

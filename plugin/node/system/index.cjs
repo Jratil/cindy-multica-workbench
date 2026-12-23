@@ -24,7 +24,7 @@
 //   box                        the same for the program of an extension (../multica/extensions/box.cjs), null where the system
 //                              cannot shut one in: extensions are not there then
 //
-//   git()                      the computer's own Git, or null
+//   git()                      the computer's own Git, or null; GIT_MISSING where the owner can install one
 //   gitSettings(project)       settings of the owner that a folder looks changed without, as options of Git
 //   gitRoot(folder)            the real path of a project, '' for a folder that is not looked into
 //   gitFolder(text)            a path as Git prints it, '' unless it is a plain one

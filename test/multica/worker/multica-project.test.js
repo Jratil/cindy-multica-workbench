@@ -11,7 +11,7 @@ import { mac, onWindows, temporary, windows } from './fixtures/native.js';
 const { gitPath } = system;
 // The system's Git, away from the settings of whoever runs the tests: only the worker reads those, from this folder.
 async function gitIn(t, home, more = {}) {
-  const git = await system.git();
+  const git = await system.git().catch(() => null);
   if (!git && process.env.CI) throw new Error('these tests need Git here');
   if (!git) return null;
   if (windows) {
@@ -55,6 +55,15 @@ test('local project inspection reads a clean fixture, detects changes, and refus
   assert.equal((await inspect()).clean, false);
   await fs.writeFile(path.join(root, '.git', 'MERGE_HEAD'), first.head);
   assert.equal((await inspect()).error, 'BRANCH_UNKNOWN');
+});
+
+test('without a Git that its owner can install, the project says just that', async (t) => {
+  const directory = await temporary(t, 'sample project ');
+  let code = 'GIT_MISSING';
+  t.mock.method(system, 'git', async () => { throw Object.assign(new Error(code), { code }); });
+  assert.deepEqual(await project.checkProject({ directory }), { ok: false, error: 'GIT_MISSING' });
+  code = 'ANYTHING_ELSE';
+  assert.deepEqual(await project.checkProject({ directory }), { ok: false, error: 'BRANCH_UNKNOWN' });
 });
 
 async function checkoutFixture(t, more) {

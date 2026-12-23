@@ -202,7 +202,7 @@ function create({ fs = files, env = process.env, spawn = child_process.spawn } =
       const file = await gitIn(place);
       if (file) return file;
     }
-    return null;
+    throw failure('GIT_MISSING');
   }
 
   // What Git says. Any exit code but 0 is an error, with that code.

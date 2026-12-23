@@ -186,6 +186,7 @@ const errors = {
   TASK_CHANGED: ['模型或权限在别处改过了，已经更新，请再核对一次。', 'The model or permission was changed elsewhere and is up to date now. Check again.'],
   MODEL_UNVERIFIED: ['请选择本机的单个模型，不能使用远端来源或智能路由。', 'Choose one model on this computer. Remote sources and smart routing are unavailable.'],
   DELIVERY_REJECTED: ['指令未被接收，请重新选择目标。', 'Delivery was rejected. Select the target again.'],
+  GIT_MISSING: ['没有找到 Git for Windows。装好后点「重新检查」。', 'Git for Windows was not found. Install it, then choose Recheck.'],
   BRANCH_UNKNOWN: ['未能识别分支。请在项目中核对后重查。', 'Branch unknown. Check your project and try again.'],
   BRANCH_CHANGED: ['分支或起始提交已改变，请重新检查。', 'The branch or commit changed. Check it again.'],
   BRANCH_INVALID: ['请填写新分支名，例如 feature/date-filter。可用文字、数字和 - _ . / +，不能有空格、连续点或 .lock 后缀。', 'Enter a new branch such as feature/date-filter. Use letters, digits and - _ . / +. Avoid spaces, double dots and .lock suffixes.'],
@@ -1228,7 +1229,7 @@ export class MulticaPanel {
       this.render('[data-field="branchIndex"]', false);
       return this.invalid('branchIndex', t('无法安全使用这个分支或工作树。请选择其他项，或重新检查项目。', 'Cannot verify this branch or worktree. Choose another or recheck the project.'));
     }
-    if (this.entry && ['BRANCH_UNKNOWN', 'BRANCH_CHANGED', 'DELIVERY_REJECTED', 'TARGET_UNAVAILABLE', 'WORKTREE_UNAVAILABLE', 'WORKTREE_CONFLICT'].includes(code)) {
+    if (this.entry && ['GIT_MISSING', 'BRANCH_UNKNOWN', 'BRANCH_CHANGED', 'DELIVERY_REJECTED', 'TARGET_UNAVAILABLE', 'WORKTREE_UNAVAILABLE', 'WORKTREE_CONFLICT'].includes(code)) {
       this.entry.check = null;
       this.page = 'prepare';
       this.render('[data-mc="project"]');

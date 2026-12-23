@@ -643,6 +643,18 @@ test('manual link and shortcuts share only the local alias and real saved task r
   assert.deepEqual(requests.at(-1), ['unbind', { id: binding.id }]);
 });
 
+test('without Git the page says what to install, and the branch can be checked again', async () => {
+  const ui = await mount({ list: { items: [issue] }, detail: { issue }, project: { ok: false, error: 'GIT_MISSING' } });
+  await ui.tap('detail', 0);
+  await ui.tap('start');
+  await ui.choose('projectId', 0);
+  assert.match(ui.root.textContent, /没有找到 Git for Windows/);
+  assert.equal(ui.btn('review').disabled, true);
+  ui.routes.project = { clean: true, branch: 'feature' };
+  await ui.tap('project');
+  assert.equal(ui.btn('review').disabled, false);
+});
+
 test('dispatch sends only the owner’s input for a checked project, never board data, and checks again after a branch change', async () => {
   const ui = await mount({
     list: { items: [issue] }, detail: { issue: { ...issue, body: 'Do not forward me' } },

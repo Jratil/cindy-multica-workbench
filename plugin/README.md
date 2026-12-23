@@ -1,4 +1,4 @@
-**You need** a Mac and the `multica` program on it, signed in. An official or a self-hosted build will do.
+**You need** a Mac or a Windows computer with the `multica` program on it, signed in. An official or a self-hosted build will do.
 
 Open **Multica Workbench** in the left navigation, or its icon at the top right of the window, and press **Enable Multica**. The plugin looks for the program and asks you before it runs it.
 

@@ -27,7 +27,7 @@ const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'offic
 const home = path.join(root, 'Lin Cheng'), bin = path.join(home, '.multica', 'bin'), exe = path.join(bin, 'multica.exe');
 const system32 = path.join(process.env.SystemRoot, 'System32'), tool = (name, ...args) => execFileSync(path.join(system32, name), args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 const board = makeBoard(), sockets = new Set();
-let server, port, worker, scope, fingerprint, guarded;
+let server, port, worker, scope, fingerprint;
 
 const listed = () => fs.readdirSync(home, { recursive: true }).sort();
 const signIn = (folder, address) => {
@@ -94,9 +94,6 @@ const connections = () => notes('Security', [5156, 5157]).filter(({ Application 
 const lookups = () => notes('Microsoft-Windows-DNS-Client/Operational', [3006]).filter(({ QueryName }) => /example\.test\.?$/i.test(QueryName));
 
 before(async () => {
-  // Most computers have the virus scanner of Windows on, which looks at a program each time it starts.
-  guarded = spawnSync(path.join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command',
-    'Set-MpPreference -DisableRealtimeMonitoring $false; (Get-MpComputerStatus).RealTimeProtectionEnabled'], { encoding: 'utf8', windowsHide: true, timeout: 60000 }).stdout?.trim();
   await install();
   await open();
   signIn(path.join(home, '.multica'), `https://${HOST}:${port}`);
@@ -118,7 +115,7 @@ test('the CLI is found where it installs itself, and its whole help is the recor
   assert.deepEqual(await worker.call('locate'), { ok: true, sources: [{ slot: 'multica', directory: bin, fingerprint: sum }] });
   fingerprint = sum;
   const started = Date.now(), found = await worker.call('cliScan', { directory: bin, fingerprint });
-  t.diagnostic(`${found.nodes?.length} commands in ${Date.now() - started} ms, virus scanner on: ${guarded}`);
+  t.diagnostic(`${found.nodes?.length} commands in ${Date.now() - started} ms`);
   assert.deepEqual([found.ok, found.version, found.platform, found.partial, found.location, found.capabilities],
     [true, recorded.version, 'windows/amd64', false, '~\\.multica\\bin\\multica.exe', { cliScan: true, cliRun: true }]);
   // Line by line, for the names of what is different.

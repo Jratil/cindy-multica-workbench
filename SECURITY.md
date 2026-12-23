@@ -36,11 +36,13 @@ There is no `network`: neither page nor logic page can reach the internet. The l
 
 ## How programs run
 
-- **`multica`** runs in the macOS sandbox with explicit arguments, made of recognised help and fixed actions. Help is read offline. The first search looks at a fixed set of folders without running anything. After your confirmation, each `config show` may read one profile, without writing, child processes or network. The page gets only checked HTTPS origins and the profile's name. Credential files are not parsed.
+- **`multica`** gets explicit arguments, made of recognised help and fixed actions, without a shell in between. Help is read offline. The first search looks at a fixed set of folders without running anything. After your confirmation, each `config show` may read one profile. The page gets only checked HTTPS origins and the profile's name. Credential files are not parsed.
+- **On macOS** the program runs in the system's sandbox: it reads one sign-in file, writes nothing, starts no other program and reaches only the tunnel below. Offline commands, `config show` among them, reach no network at all.
+- **Windows has no sandbox.** `multica.exe` runs with the rights of your account there, as in a terminal, and the first confirmation says so. What is left is this: its fingerprint is checked before and after every command. It has to lie on a drive of this computer, not on the network or behind a link. It gets a handful of environment variables and proxy settings that lead to the tunnel below, or nowhere for offline commands. An answer that did not come through the tunnel does not count. Windows does not tell the plugin whether another account may write to the program's folder, so the fingerprint alone shows that the file is still the one you confirmed.
 - **The network** is one short-lived, authenticated tunnel on this computer that lets through HTTPS to the expected address, without opening TLS.
-- **Before every write** the signed-in account, the workspace and the membership are checked. A read may rely on a check less than a minute old while the profile's file is unchanged. Nothing runs when the connection does not match, the file's fingerprint has changed or the program cannot be isolated.
-- **Extension programs** are named in a file you approve, with their command words, addresses and one dot folder. They run in the same kind of sandbox: no child processes, only the listed addresses, only that folder. Folders with keys or other tools' sign-ins are refused. To open that folder a program can also see the names, not the contents, of what lies directly in the home folder.
-- **Git** is the system's own and has no network. It writes only to make the worktree you confirmed.
+- **Before every write** the signed-in account, the workspace and the membership are checked. A read may rely on a check less than a minute old while the profile's file is unchanged. Nothing runs when the connection does not match, the file's fingerprint has changed or, on macOS, the program cannot be isolated.
+- **Extension programs** run on macOS only. They are named in a file you approve, with their command words, addresses and one dot folder. They run in the same kind of sandbox: no child processes, only the listed addresses, only that folder. Folders with keys or other tools' sign-ins are refused. To open that folder a program can also see the names, not the contents, of what lies directly in the home folder.
+- **Git** is the system's own, on Windows the installed Git for Windows. It has no network, which the sandbox sees to on macOS and a setting of Git on Windows. It writes only to make the worktree you confirmed. On Windows it follows your settings for line endings, long paths, symbolic links and trusted folders, and a filter that the project's own Git configuration names runs as it would in a terminal.
 - **Results** are shown as text. What a chat reads goes to the model of that chat. Opening an issue gives no instruction to a model.
 
 This cannot prove that a tampered `multica`, an installation folder others can write to or a compromised server is safe. Choose only a program and a configuration you trust, and keep credentials out of titles, instructions and field values: the program receives them as arguments.
@@ -87,11 +89,13 @@ Please use a private [security advisory](../../security/advisories/new) for anyt
 
 ## 程序怎样运行
 
-- **`multica`** 在 macOS 沙箱里运行，参数逐项传递，由已识别的帮助和固定动作组成。帮助离线读取。第一次查找只看固定的几个目录，不运行任何程序。经你确认后，每次 `config show` 只能读一个配置，不能写入、派生进程或联网。页面只拿到核验过的 HTTPS 地址和配置名。插件不解析凭据文件。
+- **`multica`** 的参数逐项传递，由已识别的帮助和固定动作组成，中间不经过 shell。帮助离线读取。第一次查找只看固定的几个目录，不运行任何程序。经你确认后，每次 `config show` 只读一个配置。页面只拿到核验过的 HTTPS 地址和配置名。插件不解析凭据文件。
+- **在 macOS 上**，程序在系统沙箱里运行：只能读一个登录文件，不能写入，不能启动别的程序，联网只能到下面说的隧道。包括 `config show` 在内的离线命令完全不能联网。
+- **Windows 没有沙箱。** `multica.exe` 以你的账户权限运行，和在终端里一样，第一次确认时会写明。保留的限制是：每条命令前后都核对程序指纹；程序必须在本机磁盘上，不能在网络位置，也不能经过链接；只给它几个必要的环境变量，代理设置指向下面说的隧道，离线命令的代理哪里都到不了；没有经过隧道的结果一律不认。插件在 Windows 上看不出别的账户能不能改程序所在的文件夹，只能靠指纹确认文件还是你确认过的那一个。
 - **联网**只经过一条短时、带认证的本机隧道，它只放行到预期地址的 HTTPS 连接，不解开 TLS。
-- **每次写入前**都核对登录身份、工作区和成员关系。配置文件没有变化时，只读请求可以沿用一分钟内通过的核对。连接不匹配、程序指纹变化或无法隔离时停止。
-- **扩展用到的程序**由你确认过的文件写明，包括命令、地址和一个点开头的文件夹。它们在同类沙箱里运行：不能派生进程，只能连写明的地址，只能读写那一个文件夹。存放密钥或其他工具登录信息的文件夹一律拒绝。为了打开那个文件夹，程序还能看到个人文件夹下一层有哪些名字，看不到内容。
-- **Git** 用系统自带的，不能联网，只有创建你确认过的工作树时才能写入。
+- **每次写入前**都核对登录身份、工作区和成员关系。配置文件没有变化时，只读请求可以沿用一分钟内通过的核对。连接不匹配、程序指纹变化，或在 macOS 上无法隔离时停止。
+- **扩展用到的程序**只在 macOS 上运行，由你确认过的文件写明，包括命令、地址和一个点开头的文件夹。它们在同类沙箱里运行：不能派生进程，只能连写明的地址，只能读写那一个文件夹。存放密钥或其他工具登录信息的文件夹一律拒绝。为了打开那个文件夹，程序还能看到个人文件夹下一层有哪些名字，看不到内容。
+- **Git** 用系统自带的，在 Windows 上用已安装的 Git for Windows。它不能联网：在 macOS 上由沙箱限制，在 Windows 上由 Git 自己的设置限制。只有创建你确认过的工作树时才会写入。在 Windows 上，换行符、长路径、符号链接和受信任的文件夹按你的 Git 设置；项目自己的 Git 配置里写了过滤器的，会像在终端里一样运行。
 - **结果**只当文字显示。对话读到的内容会发给这个对话所用的模型。打开任务不会给模型任何指令。
 
 以上不能证明被改动过的 `multica`、别人能写入的安装目录或被攻破的服务器是安全的。请只选可信的程序和配置，不要在标题、指令和字段里写凭据，这些内容会作为参数传给程序。

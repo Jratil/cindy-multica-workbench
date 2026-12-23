@@ -119,6 +119,12 @@ test('a program on Windows is found again for the news, in a folder of its versi
   }
 });
 
+test('a computer without Git for Windows says so', async () => {
+  const v = setup({ connected: false }), { projects: [{ id: projectId }] } = await v.ok('targets');
+  v.replies.project = { ok: false, error: 'GIT_MISSING' };
+  assert.deepEqual(await v.call('project', { projectId }), fail('GIT_MISSING'));
+});
+
 test('a project is one, however its path is spelled', async () => {
   const v = setup({ connected: false });
   v.projects = [{ id: 'c:\\users\\lin\\work\\dock' }];

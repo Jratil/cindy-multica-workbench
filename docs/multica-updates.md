@@ -42,7 +42,7 @@ You need a Mac and Node. The program is not installed, and nobody signs in.
 
 5. **Record the release.** Run the report again with `--write`. This renews `test/multica/worker/fixtures/official-cli.json`: names, arguments and types, one command per line, and none of the help's sentences.
 
-6. **Run the tests:** `node --test "test/multica/**/*.test.js"`. They run the worker on the recorded program. A command without a place, a place for one that is gone and a feature the release breaks fail by name.
+6. **Run the tests:** `node --test "test/multica/**/*.test.js"`. They run the worker on the recorded program. A command without a place, a place for one that is gone and a feature the release breaks fail by name. On GitHub the workflow also downloads the recorded release for Windows, compares its help with the record and has the worker run it on a made-up board.
 
 7. **Publish** soon if you repaired a feature. Otherwise it can wait for the next version. If you changed a feature, a place, `readLeaves` or what the scan says of a command (`plugin/node/multica/cli/scan.cjs`), raise `SCAN_VERSION` in `src/multica/service/store.js` first: a stored scan keeps what it was made with.
 
@@ -96,7 +96,7 @@ Multica 窗口运行的是电脑上装好的 `multica` 程序。官方几天就�
 
 5. **记录这一版。** 加上 `--write` 再运行一次报告，会更新 `test/multica/worker/fixtures/official-cli.json`：只有名字、参数和类型，一条命令一行，不含帮助里的句子。
 
-6. **跑测试：** `node --test "test/multica/**/*.test.js"`。测试让进程侧按记录下来的程序跑一遍。命令没有位置、位置对应的命令没有了、功能被新版弄坏，都会报出名字。
+6. **跑测试：** `node --test "test/multica/**/*.test.js"`。测试让进程侧按记录下来的程序跑一遍。命令没有位置、位置对应的命令没有了、功能被新版弄坏，都会报出名字。GitHub 上的流程还会下载同一版的 Windows 程序，核对帮助和记录是否一致，再让进程侧用它操作一个虚构的看板。
 
 7. **发布。** 修过功能就尽快发，否则等下一版一起发。改过功能、位置、`readLeaves` 或扫描给命令记的内容（`plugin/node/multica/cli/scan.cjs`）的，先把 `src/multica/service/store.js` 里的 `SCAN_VERSION` 加一：存下的扫描结果用的还是当时的那一份。
 

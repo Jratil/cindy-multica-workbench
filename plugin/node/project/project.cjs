@@ -233,7 +233,7 @@ async function checkProject({ directory, worktreeBranch, checkoutKey, linkedFrom
     const result = await statusOf(project);
     return result.ok && checkoutPreview === true ? { ...result, checkoutAvailable: !!availability,
       branches: await branchPreview(project, result.branch) } : result;
-  } catch { return unknown(); }
+  } catch (e) { return e?.code === 'GIT_MISSING' ? { ok: false, error: e.code } : unknown(); }
 }
 
 // What Git writes for a checkout, none of it there yet: the new folder, its record in the repository and the one new ref,
