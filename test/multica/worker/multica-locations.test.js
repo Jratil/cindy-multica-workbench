@@ -88,6 +88,10 @@ test('partial discovery keeps verified pairs, never merges rows, and does not sw
     return {code:0, stdout:{first:'app_url: '+web,second:'server_url: '+api,unknown:'extra: hidden',ambiguous:'api_url: '+web+'\nserver_url: '+api}[context.profile]};
   }, Date.now, enumerate);
   assert.equal(commands.length,4);
+  let time = 0, asked = 0;
+  const names = Array.from({ length:8 }, (_, i) => 'p' + i);
+  const late = await detectAddresses(plan, async (_, ms) => { asked++; time += ms; throw Object.assign(Error(),{code:'TIMEOUT'}); }, () => time, async () => ({ names, partial:false }));
+  assert.deepEqual([late, asked], [{ partial:true, candidates:[] }, 5]);
   assert.deepEqual(result, {partial:true,candidates:[{profile:'first',web,api:''},{profile:'second',api,web:''}]});
   await assert.rejects(detectAddresses(plan, async () => { throw Object.assign(Error(),{code:'CLI_CHANGED'}); },Date.now,enumerate), {code:'CLI_CHANGED'});
 });

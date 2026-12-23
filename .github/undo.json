@@ -181,5 +181,14 @@
    "test/multica/worker/multica-area-engine.test.js",
    "test/multica/worker/multica-locations.test.js"
   ]
+ },
+ {
+  "name": "time: all addresses",
+  "file": "plugin/node/multica/cli/locations.cjs",
+  "from": "5 * limits.page",
+  "to": "10000",
+  "tests": [
+   "test/multica/worker/multica-locations.test.js"
+  ]
  }
 ]
