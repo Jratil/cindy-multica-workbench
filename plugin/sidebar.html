@@ -14281,7 +14281,7 @@ root.MulticaWorkbench = { boot, hostContextChanged };
 </script>
 <script type="module">
 import { App } from '@modelcontextprotocol/ext-apps';
-const app = new App({ name: 'Multica Workbench', version: '0.1.0' }, {}, { autoResize: false });
+const app = new App({ name: 'Multica Workbench', version: '0.2.0' }, {}, { autoResize: false });
 app.onhostcontextchanged = () => MulticaWorkbench.hostContextChanged();
 app.onteardown = async () => ({});
 await app.connect();

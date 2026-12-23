@@ -1,6 +1,6 @@
 {
   "name": "Multica Workbench",
-  "description": "Your Multica board in Cindy: read, search, edit and comment on issues, see agents and their runs, and start Cindy tasks from an issue. Works through the multica CLI on your computer, macOS or Windows.",
+  "description": "Work on Multica issues in Cindy, official or self-hosted.\n· Issues: search, edit, comment, @mention\n· Hand an issue to Cindy and follow it\n· Inbox, projects, agents, automations, skills, docs, machines\n· Forms for most CLI commands\n· Or just ask in a chat\nNeeds macOS or Windows and the multica CLI.",
   "whenToUse": "The user wants to see, search, create, edit or comment on Multica issues, follow what agents did on them, or start or link a Cindy task for an issue.",
   "mainView": {
     "title": "Multica Workbench"

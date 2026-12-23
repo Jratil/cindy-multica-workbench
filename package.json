@@ -1,7 +1,7 @@
 {
   "name": "cindy-multica-workbench",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Multica Workbench for Cindy (Multica 工作台): your Multica board in Cindy, through the multica CLI on your computer.",
   "type": "module",
   "scripts": {
