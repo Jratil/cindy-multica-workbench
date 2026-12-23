@@ -28,7 +28,7 @@
 //   gitSettings(project)       settings of the owner that a folder looks changed without, as options of Git
 //   gitRoot(folder)            the real path of a project, '' for a folder that is not looked into
 //   gitFolder(text)            a path as Git prints it, '' unless it is a plain one
-//   gitPath(folder)            a path as Git prints and takes it
+//   gitPath(folder)            a path as Git prints it
 //   gitName(part)              whether a part of a branch name can be a file here
 //   readGit(project, args, env), writeGit(project, args, env, scope)
 //                              one command of Git that only reads, and one that makes a checkout

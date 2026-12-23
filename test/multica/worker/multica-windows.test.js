@@ -126,6 +126,13 @@ test('help may take longer where every start of a program is scanned, and all of
   assert.deepEqual(limits, process.platform === 'win32' ? windows : mac, 'a system without rules of its own has those of the Mac, and runs nothing');
 });
 
+test('a project is a plain folder on a drive, told by the name the disk has for it', async () => {
+  const real = { 'C:\\USERS\\lin\\dock': 'C:\\Users\\Lin\\dock', 'C:\\link': 'C:\\Users\\Lin\\dock', 'Z:\\dock': '\\\\server\\share\\dock' };
+  const root = (folder) => create({ env, fs: { realpath: async (file) => real[file] || file } }).gitRoot(folder);
+  assert.deepEqual([await root('C:\\Users\\Lin\\dock'), await root('C:/Users/Lin/dock'), await root('C:\\USERS\\lin\\dock')], Array(3).fill('C:\\Users\\Lin\\dock'));
+  for (const odd of ['C:\\link', 'Z:\\dock', 'C:\\', 'C:/', '\\\\server\\share\\dock', '\\\\?\\C:\\dock', '\\dock', 'dock', 'C:dock', 'C:\\Users\\..\\dock', 'C:\\dock\\', 'C:\\dock\\.', '']) assert.equal(await root(odd), '', odd);
+});
+
 // Processes that only say what they are told to. `calls` are the programs started, in order.
 function processes(more = {}) {
   const calls = [];

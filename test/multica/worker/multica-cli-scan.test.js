@@ -10,7 +10,7 @@ import isolation from '../../../plugin/node/shared/isolation.cjs';
 import { limits, system } from '../../../plugin/node/system/index.cjs';
 import { compile, image, temporary, withCompiler } from './fixtures/native.js';
 
-const { parseNode, classify, walk, scanResult, runArgs, cleanOutput } = cliScan;
+const { parseNode, classify, walk, scanResult, runArgs, cleanOutput, LIMITS } = cliScan;
 const directory = '/trusted/sample cli', fingerprint = '3'.repeat(64);
 const binary = { directory, fingerprint };
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -122,7 +122,7 @@ test('the scan walks every help level offline, one process at a time, and keeps 
   assert.equal(f.online().length, 0);
   assert.equal(f.peak(), 1);
   assert.ok(f.calls.every(c => !c.api && !c.profile && ['--help', '--version'].includes(c.args.at(-1))));
-  assert.equal(Math.max(...f.calls.map(c => c.timeoutMs)), limits.page);
+  assert.deepEqual([Math.max(...f.calls.map(c => c.timeoutMs)), LIMITS.ms], [limits.page, limits.whole]);
   const byPath = Object.fromEntries(scan.nodes.map(n => [n.path, n]));
   assert.deepEqual(scan.nodes.slice(0, 3).map(n => n.path), ['issue', 'issue list', 'issue status']);
   assert.deepEqual(scan.nodes.filter(n => !n.path.includes(' ')).map(n => n.path),
@@ -277,6 +277,7 @@ test('help for one command comes fresh from the binary, its parent must list it,
   const f = fixture();
   const help = await f.run('cliHelp', { ...binary, path: 'issue comment add' });
   assert.equal(help.ok, true);
+  assert.deepEqual(f.calls.map(c => c.timeoutMs), [limits.page, limits.page]);
   assert.deepEqual([help.summary, help.usage, help.kind, help.leaf], ['Add a comment to an issue', 'multica issue comment add <issue-id> [flags]', 'change', true]);
   assert.deepEqual(help.args, [{ name: 'issue-id', required: true }]);
   const flags = Object.fromEntries(help.flags.map(x => [x.name, x]));

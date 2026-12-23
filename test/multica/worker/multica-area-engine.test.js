@@ -8,6 +8,7 @@ import areas from '../../../plugin/node/multica/areas/index.cjs';
 import support from '../../../plugin/node/multica/areas/support.cjs';
 import runs from '../../../plugin/node/multica/areas/engine/run.cjs';
 import isolation from '../../../plugin/node/shared/isolation.cjs';
+import { limits } from '../../../plugin/node/system/index.cjs';
 import { stand, said, id, OUT, ACTOR, OTHER, WORKSPACE, GONE } from './fixtures/area-cli.js';
 import * as help from './fixtures/area-help.js';
 
@@ -153,6 +154,7 @@ test('options that read files, take secrets, change the output or do nothing are
   const info = await f.info('lamps');
   assert.deepEqual(info.acts.blink.extra.map(x => x.flag), ['--softly']);
   assert.deepEqual(info.more, []);
+  assert.deepEqual([...new Set(f.calls.map(call => call.timeoutMs))], [limits.page]);
   assert.deepEqual(f.took().help.filter(page => /env|token/.test(page)), []);
   for (const option of options.map(x => '--' + x.split(' ')[0])) assert.deepEqual(await f.act('lamps', 'blink', { id: LAMP, values: { [option]: 'x' } }), fail('INVALID_PARAMS'), option);
   assert.equal(f.took().online.length, 0);

@@ -168,7 +168,7 @@ async function branchPreview(project, current) {
 
 async function statusOf(project) {
   const { stdout, stderr } = await run(project, [
-    '--git-dir=' + system.gitPath(project.repo.dir), '--work-tree=' + system.gitPath(project.root),
+    '--git-dir=' + project.repo.dir, '--work-tree=' + project.root,
     'status', '--porcelain=v2', '--branch', '-z', '--untracked-files=normal', '--ignore-submodules=none', '--no-renames',
   ]);
   return stderr ? unknown() : projectStatus(stdout);
@@ -206,7 +206,7 @@ async function existingStatus(project, name, key) {
     const actual = await statusOf(linked);
     if (!actual.ok || actual.branch !== name || actual.head !== entry.head ||
         !await safeDirectory(root, false, location) || !await safeDirectory(project.root, false, origin)) return unavailable();
-    return { ...actual, worktreeDir: system.gitPath(root) };
+    return { ...actual, worktreeDir: system.gitPath(linked.root) };
   } catch { return unavailable(); }
 }
 
@@ -378,9 +378,8 @@ async function createWorktree({ directory, checkoutKey, head, base, worktreeBran
     const destination = path.join(site.parent, id);
     const scope = await checkoutScope(project, destination, id, worktreeBranch, existing);
     if (!scope || !await prepareDestination(project, site, destination)) return failed;
-    const folder = system.gitPath(destination);
-    const args = existing ? ['--no-guess-remote', '--no-checkout', folder, worktreeBranch] :
-      ['--no-track', '-b', worktreeBranch, folder, head];
+    const args = existing ? ['--no-guess-remote', '--no-checkout', destination, worktreeBranch] :
+      ['--no-track', '-b', worktreeBranch, destination, head];
     const { stderr } = await run(project, ['worktree', 'add', '--quiet', ...args], scope);
     if (stderr || !await site.intact() || !await ignored(project, id)) return failed;
     const linked = await gitDirectory(destination);
@@ -390,7 +389,7 @@ async function createWorktree({ directory, checkoutKey, head, base, worktreeBran
       const initial = await fs.readdir(destination);
       if (initial.length !== 1 || initial[0] !== '.git' || !await absent(path.join(linked.dir, 'index')) ||
           (await readReference(path.join(linked.dir, 'HEAD'), true)).trim() !== 'ref: refs/heads/' + worktreeBranch) return failed;
-      const checkout = await run(project, ['-C', folder, 'read-tree', '-m', '-u', head], scope);
+      const checkout = await run(project, ['-C', destination, 'read-tree', '-m', '-u', head], scope);
       if (checkout.stderr || !await site.intact()) return failed;
     }
     const original = await checkProject({ directory });

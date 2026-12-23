@@ -23,6 +23,14 @@ async function gitIn(t, home, more = {}) {
   return cwd => (...args) => execFileSync(git, args, { cwd, encoding: 'utf8', env, windowsHide: true }).trim();
 }
 
+// Git hides `.git` on Windows, and a hidden file can only be written to where it is.
+async function rewrite(file, text) {
+  const handle = await fs.open(file, 'r+');
+  await handle.truncate();
+  await handle.write(text, 0);
+  await handle.close();
+}
+
 const head = '1'.repeat(40);
 const status = (extra = '') => '# branch.oid ' + head + '\0# branch.head feature/date\0' + extra;
 
@@ -488,13 +496,6 @@ test('existing checkout verification rejects stale registrations, duplicate occu
   const back = path.join(admin, 'gitdir'), forward = path.join(external, '.git');
   const [reference, original] = [await fs.readFile(back, 'utf8'), await fs.readFile(forward, 'utf8')];
   assert.equal(reference, gitPath(forward) + '\n');
-  // Git hides `.git` on Windows, and a hidden file can only be written to where it is.
-  const rewrite = async (file, text) => {
-    const handle = await fs.open(file, 'r+');
-    await handle.truncate();
-    await handle.write(text, 0);
-    await handle.close();
-  };
   await rewrite(back, gitPath(path.join(other, '.git')) + '\n');
   assert.equal((await info()).ok, false);
   await rewrite(back, reference);
@@ -550,6 +551,22 @@ test('on Windows a project has two spellings, and a checkout works from either',
     { ...expected, branch: worktreeBranch, worktreeDir: gitPath(destination) });
   for (const name of ['con/x', 'x/nul', 'aux.txt']) assert.equal((await c.preview(name + '-9876ac', '9876ac')).error, 'BRANCH_INVALID', name);
   assert.equal((await c.preview('console/null-9876ac', '9876ac')).ok, true);
+});
+
+test('on Windows a worktree is known by its records, however the paths in them are spelled', onWindows, async t => {
+  const c = await checkoutFixture(t);
+  if (!c) return;
+  const { directory, expected, call, create, destination, worktreeBranch: branch } = c, admin = path.join(directory, '.git', 'worktrees', path.basename(destination));
+  assert.ok((await create({ directory: directory.toLowerCase() })).ok);
+  assert.ok((await fs.readFile(path.join(destination, '.git'), 'utf8')).endsWith(gitPath(admin) + '\n'), 'made below the folder as the disk has it');
+  // As from a shell that stands in a folder with letters of its own.
+  const odd = (file) => gitPath(directory).toUpperCase() + gitPath(file).slice(directory.length) + '\n';
+  await rewrite(path.join(destination, '.git'), 'gitdir: ' + odd(admin));
+  await rewrite(path.join(admin, 'gitdir'), odd(path.join(destination, '.git')));
+  await rewrite(path.join(admin, 'commondir'), odd(path.join(directory, '.git')));
+  assert.deepEqual(await call('multica/project', { directory: destination, linkedFrom: directory }), { ...expected, branch });
+  assert.deepEqual(await call('multica/project', { directory, existingBranch: branch }), { ...expected, branch, worktreeDir: gitPath(destination) });
+  assert.equal((await call('multica/project', { directory: destination, linkedFrom: destination })).ok, false);
 });
 
 test('on Windows the owner\'s line endings make no folder look changed, and a new checkout has them', onWindows, async t => {

@@ -271,7 +271,7 @@ function create({ fs = files, env = process.env, spawn = child_process.spawn } =
   async function gitRoot(folder) {
     const plain = path.resolve(folder);
     if (!/^[A-Za-z]:[\\/]/.test(folder) || gitPath(plain) !== gitPath(folder)) return '';
-    checkFolder(plain);
+    // The real path of a link, a junction or a drive of the network is another one.
     const real = await fs.realpath(plain);
     return real === path.parse(real).root || !same(real, plain) ? '' : real;
   }

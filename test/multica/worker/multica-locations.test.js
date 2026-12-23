@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { addresses, profiles, locate, detectAddresses } from '../../../plugin/node/multica/cli/locations.cjs';
 import { profileFile, runProgram } from '../../../plugin/node/shared/isolation.cjs';
+import { limits } from '../../../plugin/node/system/index.cjs';
 import { mac, onWindows, temporary } from './fixtures/native.js';
 
 const web = 'https://board.example.org', api = 'https://api.example.org:8443';
@@ -82,6 +83,7 @@ test('partial discovery keeps verified pairs, never merges rows, and does not sw
   const result = await detectAddresses(plan, async (args, timeout, maxBytes, context) => {
     assert.equal(context.localConfig, true);
     assert.equal(context.api, undefined);
+    assert.equal(timeout, limits.page);
     commands.push(args);
     return {code:0, stdout:{first:'app_url: '+web,second:'server_url: '+api,unknown:'extra: hidden',ambiguous:'api_url: '+web+'\nserver_url: '+api}[context.profile]};
   }, Date.now, enumerate);
