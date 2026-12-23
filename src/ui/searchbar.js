@@ -25,12 +25,14 @@ export class BarSearch {
   /**
    * `bar` has the markup above in it, `page` is what stands under the bar. `place()` names what is on show there, for the search of one page
    * does not go on on the next; `covered()` says whether something was opened from the list the words are for. Where there is room for one
-   * of the two only, the list is on show while somebody searches. `list()` is what scrolls with the things found, null where the box does not
-   * reach them; its styles take the room. `home()` takes the focus after it when nothing else can.
+   * of the two only, the list is on show as long as the box is there, and in a bar with room for the field as long as there are words in it:
+   * then the page has the class `mc-finding`. `list()` is what scrolls with the things found, null where the box does not reach them; its
+   * styles take the room. `home()` takes the focus after it when nothing else can.
    */
   constructor({ bar, page, place = () => '', covered = () => false, list = () => null, home = () => page }) {
-    // `on`: it was opened and not closed since; `out`: the box is there; `from`: where the focus was before; `room`: px left for the box.
-    Object.assign(this, { bar, page, place, covered, list, home, on: false, out: false, from: null, at: '', room: 0 });
+    // `on`: it was opened and not closed since; `out`: the box is there; `front`: the list is in front of what was opened from it;
+    // `from`: where the focus was before; `room`: px left for the box.
+    Object.assign(this, { bar, page, place, covered, list, home, on: false, out: false, front: false, from: null, at: '', room: 0 });
   }
 
   get field() { return this.bar.querySelector('.mc-search-input'); }
@@ -87,22 +89,22 @@ export class BarSearch {
 
   /** Puts the box where it belongs. Called when the bar or the page was drawn, when the words changed and when the width did. */
   fit() {
-    const { bar, page, field } = this;
+    const { bar, page, field } = this, words = !!field?.value.trim();
     if (this.on && this.at !== this.place()) this.leave();
-    const covered = this.covered();
-    this.show(!!field && (this.on || (!!field.value && !covered)) && this.narrow, this.on && covered);
+    const covered = this.covered(), out = !!field && (this.on || (!!field.value && !covered)) && this.narrow;
+    this.show(out, this.on && covered && (out || words));
     bar.querySelector('.mc-find')?.setAttribute('aria-expanded', String(this.out));
     if (!this.out) return;
     const b = bar.getBoundingClientRect(), p = page.getBoundingClientRect();
     for (const [name, px] of [['x', p.left - b.left + SIDE], ['y', p.top - b.top + TOP], ['w', p.width - 2 * SIDE]]) bar.style.setProperty(`--find-${name}`, `${Math.round(px)}px`);
     // By its own height: while it comes in, it is not where it will be.
-    const list = field.value.trim() ? this.list() : null, end = p.top + TOP + bar.querySelector('.mc-find-box').offsetHeight;
+    const list = words ? this.list() : null, end = p.top + TOP + bar.querySelector('.mc-find-box').offsetHeight;
     this.keep(list ? Math.max(0, Math.ceil(end - list.getBoundingClientRect().top)) : 0);
   }
 
   /** The box, and the list in front of what covers it. */
   show(out, front = false) {
-    this.out = out;
+    Object.assign(this, { out, front });
     this.bar.classList.toggle('mc-find-out', out);
     this.page.classList.toggle('mc-finding', front);
     if (!out) this.keep(0);

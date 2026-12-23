@@ -488,7 +488,7 @@ export class MulticaPanel {
     };
     // A pick from the @ list keeps the caret in the text.
     this.onDown = (ev) => { if (ev.target.closest?.('[data-mc="mention-pick"]')) ev.preventDefault(); };
-    this.onInput = (ev) => {
+    const input = (ev) => {
       const el = ev.target, key = el.dataset?.field;
       // The field an input method is at a word in: it holds more than the panel knows of.
       this.composing = ev.isComposing ? el : null;
@@ -500,7 +500,13 @@ export class MulticaPanel {
       const change = el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date';
       if (!key || (ev.type === 'change') !== change) return;
       if (!this.held || (this.busy.quiet && liveFields.includes(key))) this.edit(key, el.type === 'checkbox' ? el.checked : el.value, el);
-      if (el === this.finder.field) this.finder.typed();
+    };
+    this.onInput = (ev) => {
+      const { finder } = this, seeks = ev.target === finder.field && !ev.isComposing && ev.type !== 'change', typed = () => this.swap(() => finder.typed());
+      // The list is in front before the words change it. Afterwards it may begin at another height, or stand on another tab.
+      if (seeks) typed();
+      input(ev);
+      if (seeks) typed();
     };
     this.onKey = (ev) => this.key(ev);
     // A press anywhere outside an open menu closes it; its own button toggles it.
@@ -600,6 +606,7 @@ export class MulticaPanel {
     this.again = false; // whether something came from another plugin that is not on show yet
     this.told = '';
     this.scroll = {};
+    this.late = new Map(); // how far parts are to be scrolled that were hidden when they should have been
     // Whether the end of the list is near, and whether rows are left to draw there.
     this.near = this.undrawn = false;
     this.notes = new Map();
@@ -657,7 +664,12 @@ export class MulticaPanel {
   toggleList(hidden = !this.layout.hidden) {
     this.layout.hidden = hidden;
     saveLayout(this.root.ownerDocument.defaultView, this.layout);
-    this.$('.mc-split')?.classList.toggle('mc-list-hidden', hidden && !!this.$('.mc-split.mc-selected'));
+    this.swap(() => {
+      this.$('.mc-split')?.classList.toggle('mc-list-hidden', hidden && !!this.$('.mc-split.mc-selected'));
+      // The press goes before the search, which may have brought the list.
+      this.finder.leave();
+      this.finder.fit();
+    });
     this.renderBar();
     this.$('[data-mc="list-toggle"]')?.focus({ preventScroll: true });
   }
@@ -1536,8 +1548,8 @@ export class MulticaPanel {
       return this.paintCliFoot();
     }
     if (key === 'query') {
-      const before = this.words, scroll = this.$('.mc-master .mc-scroll'), seen = !!scroll?.getClientRects().length;
-      if (!before && seen) this.scroll[this.placeKey] = scroll.scrollTop;
+      const before = this.words, scroll = this.$('.mc-master .mc-scroll');
+      if (!before && scroll?.getClientRects().length) this.scroll[this.placeKey] = scroll.scrollTop;
       board.query = value;
       // The same words, with a blank behind them.
       if (this.words === before && !(board.due && !board.due.ready)) return this.paintList();
@@ -1547,12 +1559,7 @@ export class MulticaPanel {
       this.scroll.found = 0;
       if (scroll) {
         scroll.dataset.mcScroll = this.placeKey;
-        scroll.scrollTop = this.scroll[this.placeKey] || 0;
-      }
-      // Behind an issue nobody would see what is found.
-      if (this.words && this.detail && !seen) {
-        this.detail = this.direct = null;
-        this.render('[data-field="query"]', false);
+        this.scrollPart(scroll, this.scroll[this.placeKey] || 0);
       }
       return;
     }
@@ -2778,6 +2785,7 @@ export class MulticaPanel {
     // private text. Replace it synchronously and animate only the live destination.
     stopMotion(this.content);
     this.content.innerHTML = html;
+    this.late.clear();
     const help = this.$('[aria-describedby="mc-help-text"]');
     if (help) this.help = feedbackHelp(this.root, help, help.dataset.explain);
     const fields = setup || entry || (page === 'links' && this.selected && !this.selected.pending ? this.note() : board);
@@ -2812,7 +2820,7 @@ export class MulticaPanel {
     this.update();
     for (const el of this.content.querySelectorAll('[data-mc-scroll]')) {
       const k = el.dataset.mcScroll;
-      el.scrollTop = k === 'sheet' && animate ? 0 : this.scroll[k] || 0;
+      this.scrollPart(el, k === 'sheet' && animate ? 0 : this.scroll[k] || 0);
     }
     if (d?.undo) this.armUndo();
     this.extensionIssue.drawn();
@@ -2836,9 +2844,30 @@ export class MulticaPanel {
     }
   }
 
-  /** Notes how far everything on show is scrolled, for the next time it is drawn. */
+  /** Notes how far everything is scrolled, for the next time it is drawn. */
   keepScroll() {
-    for (const el of this.content.querySelectorAll('[data-mc-scroll]')) if (el.getClientRects().length) this.scroll[el.dataset.mcScroll] = el.scrollTop;
+    for (const el of this.content.querySelectorAll('[data-mc-scroll]')) {
+      const top = el.getClientRects().length ? el.scrollTop : this.late.get(el);
+      if (top !== undefined) this.scroll[el.dataset.mcScroll] = top;
+    }
+  }
+
+  /** Scrolls a part of the page. What is hidden cannot be scrolled: that is done once it is on show. */
+  scrollPart(el, top) {
+    el.scrollTop = top;
+    if (el.getClientRects().length) this.late.delete(el);
+    else this.late.set(el, top);
+  }
+
+  /** Something may have come on show since. */
+  scrollLate() { for (const [el, top] of this.late) this.scrollPart(el, top); }
+
+  // A step that may bring the list on show, in front of what is open, or take it away. Each of the two stands where it was left.
+  swap(step) {
+    this.keepScroll();
+    const done = step();
+    this.scrollLate();
+    return done;
   }
 
   // The panel's part of the window's one top bar: scope, search, new and the menu. What is as it was stays the element it
@@ -2906,20 +2935,16 @@ export class MulticaPanel {
     if (finder.out && this.root.ownerDocument.activeElement === finder.field) return this.endSearch();
     this.closePop(false);
     if (!finder.field && ['links', 'settings'].includes(page) && this.active) this.act('issues');
-    // The list may come in front of what is open now, which is drawn anew behind it.
-    this.keepScroll();
-    return finder.open();
+    return this.swap(() => finder.open());
   }
 
-  /** Ends the search, its words with it, from its box or its field. False when there is nothing to end. */
+  /** Ends the search, its words with it, from its box, its field or the list it brought. False when there is nothing to end. */
   endSearch() {
-    const { finder } = this, { field } = finder;
-    if (!field || !(finder.out || (this.root.ownerDocument.activeElement === field && (finder.on || field.value)))) return false;
+    const { finder } = this, { field } = finder, open = finder.front && this.$('.mc-detail');
+    const came = !!open && (!open.getClientRects().length || !!open.closest('.mc-list-hidden')); // the list is there for the search alone
+    if (!field || !(finder.out || came || (this.root.ownerDocument.activeElement === field && (finder.on || field.value)))) return false;
     if (field.value) this.act(this.bar.querySelector('.mc-query-clear').dataset.mc);
-    // What was drawn anew behind the list could not be scrolled there.
-    const behind = [...this.content.querySelectorAll('[data-mc-scroll]')].filter((el) => !el.getClientRects().length);
-    finder.close();
-    for (const el of behind) if (el.getClientRects().length) el.scrollTop = this.scroll[el.dataset.mcScroll] || 0;
+    this.swap(() => finder.close());
     return true;
   }
 
@@ -5521,11 +5546,11 @@ export class MulticaPanel {
     return true;
   }
 
-  // Beside the news the search finds any command, in the list. A command that covers the list makes way for what is found.
-  // What is found is looked at from its beginning, and after that the list where it was left: the two have places of their own.
+  // Beside the news the search finds any command, in the list. What is found is looked at from its beginning, and after that
+  // the list where it was left: the two have places of their own.
   findCli(query) {
     const v = this.cli.view;
-    Object.assign(v, { query, ...(this.cliCovers && { open: false }), ...(this.$('.cli-news') && { tab: 'commands' }) });
+    Object.assign(v, { query, ...(this.$('.cli-news') && { tab: 'commands' }) });
     for (const key of ['cli-tree found', 'cli-features found']) {
       const el = this.$(`[data-mc-scroll="${key}"]`);
       if (el) el.scrollTop = 0;

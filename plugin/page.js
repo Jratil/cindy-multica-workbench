@@ -682,7 +682,7 @@ return `<div class="mc-search"><button type="button" class="mc-ibtn mc-find" ${a
 }
 class BarSearch {
 constructor({bar,page,place = () => '',covered = () => false,list = () => null,home = () => page}){
-Object.assign(this,{bar,page,place,covered,list,home,on:false,out:false,from:null,at:'',room:0});
+Object.assign(this,{bar,page,place,covered,list,home,on:false,out:false,front:false,from:null,at:'',room:0});
 }
 get field(){return this.bar.querySelector('.mc-search-input');}
 get narrow(){return !!this.bar.querySelector('.mc-find')?.getClientRects().length;}
@@ -725,19 +725,19 @@ this.on = false;
 this.from = null;
 }
 fit(){
-const {bar,page,field} = this;
+const {bar,page,field} = this,words = !!field?.value.trim();
 if(this.on && this.at !== this.place()) this.leave();
-const covered = this.covered();
-this.show(!!field && (this.on || (!!field.value && !covered)) && this.narrow,this.on && covered);
+const covered = this.covered(),out = !!field && (this.on || (!!field.value && !covered)) && this.narrow;
+this.show(out,this.on && covered && (out || words));
 bar.querySelector('.mc-find')?.setAttribute('aria-expanded',String(this.out));
 if(!this.out) return;
 const b = bar.getBoundingClientRect(),p = page.getBoundingClientRect();
 for(const [name,px] of [['x',p.left - b.left + SIDE],['y',p.top - b.top + TOP],['w',p.width - 2 * SIDE]]) bar.style.setProperty(`--find-${name}`,`${Math.round(px)}px`);
-const list = field.value.trim() ? this.list() : null,end = p.top + TOP + bar.querySelector('.mc-find-box').offsetHeight;
+const list = words ? this.list() : null,end = p.top + TOP + bar.querySelector('.mc-find-box').offsetHeight;
 this.keep(list ? Math.max(0,Math.ceil(end - list.getBoundingClientRect().top)) : 0);
 }
 show(out,front = false){
-this.out = out;
+Object.assign(this,{out,front});
 this.bar.classList.toggle('mc-find-out',out);
 this.page.classList.toggle('mc-finding',front);
 if(!out) this.keep(0);
@@ -5674,6 +5674,7 @@ panel.$('.mc-dbody').classList.toggle('mc-props-open',!!rec?.opts.side);
 this.mark();
 if(this.bar() !== was) panel.renderBar();
 panel.finder.fit();
+panel.scrollLate();
 }
 mark(){
 const rows = [...this.panel.$('[data-ar="list"]').querySelectorAll('.ar-row')].filter((el) => el.dataset.mc !== 'ar-tab'),on = rows.find((el) => el.dataset.key === this.rec?.id);
@@ -5900,7 +5901,7 @@ return this.redraw(form,'[data-mc="ar-peek"]');
 show(id){
 const {panel} = this;
 this.select(id,true);
-for(const name of ['.ar-main','.ar-side']) panel.$(name).scrollTop = 0;
+for(const name of ['.ar-main','.ar-side']) panel.scrollPart(panel.$(name),0);
 this.paint();
 if(this.narrow) panel.find(TITLE)?.focus({preventScroll:true});
 }
@@ -6143,12 +6144,12 @@ f.dirty = this.changed(f);
 this.redraw(f,focus);
 }
 seek(words,draw){
-const {panel,book} = this,list = [...panel.content.querySelectorAll('.mc-master .mc-scroll, .ar-flat .ar-main')].find((el) => el.getClientRects().length);
-if(!book.query.trim()) book.left = {top:list?.scrollTop || 0,most:book.most};
+const {panel,book} = this,list = panel.$(this.view.list === 'flat' ? '.ar-main' : '.mc-master .mc-scroll');
+if(!book.query.trim()) book.left = {top:list.scrollTop,most:book.most};
 const at = words.trim() ? {top:0,most:ROWS} : book.left;
 Object.assign(book,{query:words,most:at.most});
 draw();
-if(list && !this.view.asks) list.scrollTop = at.top;
+if(!this.view.asks) panel.scrollPart(list,at.top);
 }
 typed(el,type){
 const {panel,book} = this,{field} = el.dataset,f = this.formOf(el);
@@ -7085,7 +7086,7 @@ try {this.act(el.dataset.mc,el);}
 finally {this.trigger = null;}
 };
 this.onDown = (ev) => {if(ev.target.closest?.('[data-mc="mention-pick"]')) ev.preventDefault();};
-this.onInput = (ev) => {
+const input = (ev) => {
 const el = ev.target,key = el.dataset?.field;
 this.composing = ev.isComposing ? el : null;
 if(key?.startsWith('extm-')) return this.extensionTab.edit(el,ev.type === 'change');
@@ -7095,7 +7096,12 @@ if(key === 'cli-query' || key === 'query' ? ev.isComposing : ev.type === 'compos
 const change = el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'date';
 if(!key || (ev.type === 'change') !== change) return;
 if(!this.held || (this.busy.quiet && liveFields.includes(key))) this.edit(key,el.type === 'checkbox' ? el.checked : el.value,el);
-if(el === this.finder.field) this.finder.typed();
+};
+this.onInput = (ev) => {
+const {finder} = this,seeks = ev.target === finder.field && !ev.isComposing && ev.type !== 'change',typed = () => this.swap(() => finder.typed());
+if(seeks) typed();
+input(ev);
+if(seeks) typed();
 };
 this.onKey = (ev) => this.key(ev);
 this.onOutside = (ev) => {
@@ -7187,6 +7193,7 @@ this.linkFrom = false;
 this.again = false;
 this.told = '';
 this.scroll = {};
+this.late = new Map();
 this.near = this.undrawn = false;
 this.notes = new Map();
 this.composers = new Map();
@@ -7232,7 +7239,11 @@ if(save) saveLayout(this.root.ownerDocument.defaultView,this.layout);
 toggleList(hidden = !this.layout.hidden){
 this.layout.hidden = hidden;
 saveLayout(this.root.ownerDocument.defaultView,this.layout);
+this.swap(() => {
 this.$('.mc-split')?.classList.toggle('mc-list-hidden',hidden && !!this.$('.mc-split.mc-selected'));
+this.finder.leave();
+this.finder.fit();
+});
 this.renderBar();
 this.$('[data-mc="list-toggle"]')?.focus({preventScroll:true});
 }
@@ -8030,8 +8041,8 @@ this.readCli();
 return this.paintCliFoot();
 }
 if(key === 'query'){
-const before = this.words,scroll = this.$('.mc-master .mc-scroll'),seen = !!scroll?.getClientRects().length;
-if(!before && seen) this.scroll[this.placeKey] = scroll.scrollTop;
+const before = this.words,scroll = this.$('.mc-master .mc-scroll');
+if(!before && scroll?.getClientRects().length) this.scroll[this.placeKey] = scroll.scrollTop;
 board.query = value;
 if(this.words === before && !(board.due && !board.due.ready)) return this.paintList();
 Object.assign(board.sought,{most:ROWS,folded:new Set()});
@@ -8039,11 +8050,7 @@ this.seek();
 this.scroll.found = 0;
 if(scroll){
 scroll.dataset.mcScroll = this.placeKey;
-scroll.scrollTop = this.scroll[this.placeKey] || 0;
-}
-if(this.words && this.detail && !seen){
-this.detail = this.direct = null;
-this.render('[data-field="query"]',false);
+this.scrollPart(scroll,this.scroll[this.placeKey] || 0);
 }
 return;
 }
@@ -9136,6 +9143,7 @@ else html = page === 'settings' ? this.settings() : page === 'links' ? this.link
 this.renderBar();
 stopMotion(this.content);
 this.content.innerHTML = html;
+this.late.clear();
 const help = this.$('[aria-describedby="mc-help-text"]');
 if(help) this.help = feedbackHelp(this.root,help,help.dataset.explain);
 const fields = setup || entry || (page === 'links' && this.selected && !this.selected.pending ? this.note() : board);
@@ -9168,7 +9176,7 @@ else if(this.field('comment-body')) this.syncComment();
 this.update();
 for(const el of this.content.querySelectorAll('[data-mc-scroll]')){
 const k = el.dataset.mcScroll;
-el.scrollTop = k === 'sheet' && animate ? 0 : this.scroll[k] || 0;
+this.scrollPart(el,k === 'sheet' && animate ? 0 : this.scroll[k] || 0);
 }
 if(d?.undo) this.armUndo();
 this.extensionIssue.drawn();
@@ -9192,7 +9200,22 @@ if(surface) playMotion(surface,[{opacity:.94},{opacity:1}],MOTION.panelPage,{own
 }
 }
 keepScroll(){
-for(const el of this.content.querySelectorAll('[data-mc-scroll]')) if(el.getClientRects().length) this.scroll[el.dataset.mcScroll] = el.scrollTop;
+for(const el of this.content.querySelectorAll('[data-mc-scroll]')){
+const top = el.getClientRects().length ? el.scrollTop : this.late.get(el);
+if(top !== undefined) this.scroll[el.dataset.mcScroll] = top;
+}
+}
+scrollPart(el,top){
+el.scrollTop = top;
+if(el.getClientRects().length) this.late.delete(el);
+else this.late.set(el,top);
+}
+scrollLate(){for(const [el,top] of this.late) this.scrollPart(el,top);}
+swap(step){
+this.keepScroll();
+const done = step();
+this.scrollLate();
+return done;
 }
 renderBar(){
 const {t,page,state,bar} = this;
@@ -9247,16 +9270,14 @@ if(this.webPrompt || this.$('.mc-cover')) return false;
 if(finder.out && this.root.ownerDocument.activeElement === finder.field) return this.endSearch();
 this.closePop(false);
 if(!finder.field && ['links','settings'].includes(page) && this.active) this.act('issues');
-this.keepScroll();
-return finder.open();
+return this.swap(() => finder.open());
 }
 endSearch(){
-const {finder} = this,{field} = finder;
-if(!field || !(finder.out || (this.root.ownerDocument.activeElement === field && (finder.on || field.value)))) return false;
+const {finder} = this,{field} = finder,open = finder.front && this.$('.mc-detail');
+const came = !!open && (!open.getClientRects().length || !!open.closest('.mc-list-hidden'));
+if(!field || !(finder.out || came || (this.root.ownerDocument.activeElement === field && (finder.on || field.value)))) return false;
 if(field.value) this.act(this.bar.querySelector('.mc-query-clear').dataset.mc);
-const behind = [...this.content.querySelectorAll('[data-mc-scroll]')].filter((el) => !el.getClientRects().length);
-finder.close();
-for(const el of behind) if(el.getClientRects().length) el.scrollTop = this.scroll[el.dataset.mcScroll] || 0;
+this.swap(() => finder.close());
 return true;
 }
 empty(heading,sub = '',control = '',symbol = 'issues'){
@@ -11540,7 +11561,7 @@ return true;
 }
 findCli(query){
 const v = this.cli.view;
-Object.assign(v,{query,...(this.cliCovers && {open:false}),...(this.$('.cli-news') && {tab:'commands'})});
+Object.assign(v,{query,...(this.$('.cli-news') && {tab:'commands'})});
 for(const key of ['cli-tree found','cli-features found']){
 const el = this.$(`[data-mc-scroll="${key}"]`);
 if(el) el.scrollTop = 0;

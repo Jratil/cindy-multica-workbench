@@ -49,6 +49,27 @@ export function makeEyes() {
   return eyes;
 }
 
+/**
+ * The columns of a page as its styles have them: what is hidden is not on show, says nothing of how far it is scrolled and cannot be
+ * scrolled. One column under 720 px, with the list or what is open, or with `folded` two of them and the list folded beside what is open.
+ * `field`: the bar has room for the field of the search, as it has from 500 px on. `without`: what else the styles hide.
+ */
+export function columns(ui, t, { folded = false, field = folded, without = '' } = {}) {
+  const proto = Object.getPrototypeOf(ui.root), shows = Object.getOwnPropertyDescriptor(proto, 'shows'), tops = new WeakMap();
+  const hides = (split, front) => (folded ? split.contains('mc-list-hidden') && !front && '.mc-master' : split.contains('mc-selected') && !front ? '.mc-master' : '.mc-detail');
+  const hidden = (el) => {
+    const split = el.closest('.mc-split'), column = split && hides(split.classList, !!split.closest('.mc-finding'));
+    return (!!column && !!el.closest(column)) || (!!without && !!el.closest(without));
+  };
+  Object.defineProperty(proto, 'shows', { configurable: true, get() { return shows.get.call(this) && !hidden(this); } });
+  Object.defineProperty(proto, 'scrollTop', { configurable: true, get() { return (this.shows && tops.get(this)) || 0; }, set(v) { if (this.shows) tops.set(this, v); } });
+  const begin = (el) => { delete el.scrollTop; el.childNodes?.forEach(begin); };
+  begin(ui.root);
+  Object.defineProperty(ui.panel.finder, 'narrow', { value: !field });
+  t.after(() => { Object.defineProperty(proto, 'shows', shows); delete proto.scrollTop; });
+  return ui;
+}
+
 /** The panel with one of its pages open. `views`: other views than the real ones, `eyes`: see above, `page` '': no page of the areas yet. */
 export async function mount({ board = areaBoard(), lang = 'zh', eyes = null, page = 'agents', id = '', views = null, ...options } = {}) {
   const ui = openPage(), { doc } = ui;

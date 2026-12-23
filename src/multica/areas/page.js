@@ -757,6 +757,7 @@ export class AreaPage {
     this.mark();
     if (this.bar() !== was) panel.renderBar();
     panel.finder.fit();
+    panel.scrollLate();
   }
 
   // One row is the current one. It is the only one the Tab key stops at; the arrow keys go on from there.
@@ -1029,7 +1030,7 @@ export class AreaPage {
   show(id) {
     const { panel } = this;
     this.select(id, true);
-    for (const name of ['.ar-main', '.ar-side']) panel.$(name).scrollTop = 0;
+    for (const name of ['.ar-main', '.ar-side']) panel.scrollPart(panel.$(name), 0);
     this.paint();
     if (this.narrow) panel.find(TITLE)?.focus({ preventScroll: true });
   }
@@ -1334,12 +1335,12 @@ export class AreaPage {
 
   // Other words to search for, or none any more. What is found is looked at from its beginning, and after that the list where it was left.
   seek(words, draw) {
-    const { panel, book } = this, list = [...panel.content.querySelectorAll('.mc-master .mc-scroll, .ar-flat .ar-main')].find((el) => el.getClientRects().length);
-    if (!book.query.trim()) book.left = { top: list?.scrollTop || 0, most: book.most };
+    const { panel, book } = this, list = panel.$(this.view.list === 'flat' ? '.ar-main' : '.mc-master .mc-scroll');
+    if (!book.query.trim()) book.left = { top: list.scrollTop, most: book.most };
     const at = words.trim() ? { top: 0, most: ROWS } : book.left;
     Object.assign(book, { query: words, most: at.most });
     draw();
-    if (list && !this.view.asks) list.scrollTop = at.top;
+    if (!this.view.asks) panel.scrollPart(list, at.top);
   }
 
   /** Something was typed or chosen in a field of this page. */

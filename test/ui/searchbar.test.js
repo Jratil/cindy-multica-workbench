@@ -105,9 +105,10 @@ test('by its styles the box floats over the row of tabs and over nothing of the 
   const rules = [...styles().replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
   const of = (selector, name) => rules.filter(([at]) => at === selector).map(([, body]) => new RegExp(`(?:^|[;\\s])${name}: ?([^;]+)`).exec(body)?.[1]).find(Boolean), px = (...at) => parseFloat(of(...at));
   assert.equal(of('.mc-find-out .mc-find-box', 'position'), 'absolute');
-  // What the search says on the page itself only chooses between the list and what is open.
-  const touched = rules.filter(([selector]) => /\.mc-find(?:ing|-room)\b/.test(selector)).map(([, body]) => body.trim().replace(/;$/, ''));
-  assert.deepEqual(touched, ['display: none']);
+  // What the search says on the page itself only chooses between the list and what is open, and brings a folded list.
+  const touched = rules.filter(([selector]) => /\.mc-find(?:ing|-room)\b/.test(selector)).map(([selector, body]) => [selector.replace(/\s+/g, ' '), body.trim().replace(/;$/, '')]);
+  assert.deepEqual(touched, [['.mc-panel:not(.mc-finding) .mc-list-hidden', 'grid-template-columns: minmax(0, 1fr)'], ['.mc-panel:not(.mc-finding) .mc-list-hidden > .mc-master', 'display: none'],
+    ['.mc-split:not(.mc-selected) .mc-detail, .mc-panel:not(.mc-finding) .mc-selected .mc-master, .mc-finding .mc-detail', 'display: none']]);
   // The room is inside what scrolls, and keeps a row clear of the box that comes into sight by keyboard.
   const roomy = rules.filter(([, body]) => body.includes('--find-room'));
   assert.deepEqual(roomy.map(([selector]) => selector), ['.mc-master > .mc-scroll']);
@@ -183,13 +184,33 @@ test('searching from something that stands over the list shows the list; closing
   assert.deepEqual(seen(), [true, true, true]);
   finder.close();
   assert.deepEqual(seen(), SHUT);
-  // In a wide bar over a page with room for one of the two: from the first letter on.
+});
+
+test('in a wide bar no box says that somebody searches: the list is in front for the words alone, and the search goes on without them', () => {
+  const o = stage({ wide: true }), { finder, seen, on } = o, type = (words) => { finder.field.value = words; finder.typed(); return seen()[1]; };
+  on.covered = true;
+  o.inside.focus();
+  finder.open();
+  assert.deepEqual([seen(), o.at() === finder.field], [SHUT, true], 'what was opened stays until something is typed');
+  assert.deepEqual(['l', 'la', '', 'l', ' '].map(type), [true, true, false, true, false]);
+  assert.deepEqual([finder.on, seen()], [true, SHUT]);
+  type('la');
+  // The window gets narrow, with nothing typed as well: the box is there, and the list with it.
+  on.wide = false;
+  finder.fit();
+  assert.deepEqual(seen(), [true, true, true]);
+  assert.equal(type(''), true);
   on.wide = true;
-  finder.field.focus();
+  finder.fit();
   assert.deepEqual(seen(), SHUT);
-  finder.field.value = 'l';
-  finder.typed();
-  assert.deepEqual(seen(), [false, true, false]);
+  type('la');
+  finder.leave();
+  finder.fit();
+  assert.deepEqual(seen(), SHUT, 'one that was found is on show, the words still in the field');
+  assert.equal(type('l'), true, 'other words bring the list again');
+  finder.field.value = '';
+  finder.close();
+  assert.deepEqual([seen(), finder.on], [SHUT, false]);
 });
 
 test('the search of one page does not go on on the next, and a page without one has none', () => {

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, areaBoard, field, id } from './fixtures/board.js';
-import { label, makeEyes, mount, nameOf, settle, text } from './fixtures/window.js';
+import { columns, label, makeEyes, mount, nameOf, settle, text } from './fixtures/window.js';
 
 // ── A page with everything ──
 
@@ -358,6 +358,44 @@ test('a narrow window begins with the list; a record covers it with the focus on
   await ui.row('东西 5');
   await ui.tap('[data-mc="ar-back"]');
   assert.equal(covered(ui), false, 'the arrow does the same');
+});
+
+test('what is typed over a record brings the list in front of it, and without words the record is there at the same place', async (t) => {
+  const ui = columns(await open(), t, { field: true }), { panel } = ui, main = () => ui.find('.ar-main'), list = () => ui.find('.mc-master .mc-scroll');
+  const seen = () => [list().shows, main().shows && main().scrollTop, ui.current(), panel.areas.query];
+  list().scrollTop = 30;
+  await ui.row('东西 1');
+  main().scrollTop = 40;
+  const record = [false, 40, '东西 1', ''], found = async (words = '东西 5') => {
+    await ui.type('ar-query', words);
+    assert.deepEqual([...seen(), list().scrollTop, ui.names()], [true, false, '东西 1', words, 0, [words]]);
+    list().scrollTop = 10;
+  };
+  for (const [way, end] of [['emptied by hand', () => ui.type('ar-query', '')], ['by its button', () => ui.tap('[data-mc="ar-clear-query"]')], ['by Escape', () => panel.back()],
+    ['by Escape in the list', () => { ui.find('[data-mc="ar-row"]').focus(); panel.back(); }]]) {
+    await found();
+    await end();
+    assert.deepEqual(seen(), record, way);
+    if (panel.finder.on) assert.equal(panel.back(), true, 'without words, Escape ends the search and leaves the record alone');
+    assert.deepEqual([seen(), panel.finder.on], [record, false], way);
+  }
+  // What comes in meanwhile draws the page anew.
+  await found();
+  panel.render('keep', false);
+  assert.deepEqual([list().shows, list().scrollTop], [true, 10]);
+  await ui.type('ar-query', '');
+  panel.render('keep', false);
+  assert.deepEqual(seen(), record);
+  // One that was found takes its place, from its beginning, also when it is the same one.
+  for (const name of ['东西 1', '东西 5']) {
+    await found(name === '东西 1' ? name : undefined);
+    await ui.row(name);
+    assert.deepEqual(seen(), [false, 0, name, name]);
+    if (name === '东西 1') main().scrollTop = 40;
+  }
+  await ui.type('ar-query', '');
+  assert.deepEqual([panel.back(), panel.back()], [true, true]);
+  assert.deepEqual([list().shows, list().scrollTop, ui.names().length], [true, 30, 4], 'and the list is where it was left');
 });
 
 test('what a press on a value shows over the text closes the values that cover it in a narrow window', async () => {

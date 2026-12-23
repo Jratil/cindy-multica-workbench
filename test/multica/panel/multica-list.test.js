@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openPage } from '../../helpers/minidom.js';
-import { makeEyes, settle, text } from '../areas/fixtures/window.js';
+import { columns, makeEyes, settle, text } from '../areas/fixtures/window.js';
 import { framed } from './framed.js';
 
 const U = (n) => '0e0e0e0e-0000-4000-8000-' + String(n).padStart(12, '0');
@@ -147,18 +147,8 @@ test('⌘F and Ctrl+F open the search over the issue one reads; closed, the issu
   assert.ok(!doc.listeners.some((x) => x.type === 'keydown'));
 });
 
-/** One column, as the styles have it in a narrow window: the list or what is open. What is hidden cannot be scrolled. */
-function oneColumn(ui, t) {
-  const proto = Object.getPrototypeOf(ui.root), shows = Object.getOwnPropertyDescriptor(proto, 'shows'), tops = new WeakMap();
-  const hidden = (el) => { const split = el.closest('.mc-split'); return !!split && !!el.closest(split.classList.contains('mc-selected') && !el.closest('.mc-finding') ? '.mc-master' : '.mc-detail'); };
-  Object.defineProperty(proto, 'shows', { configurable: true, get() { return shows.get.call(this) && !hidden(this); } });
-  Object.defineProperty(proto, 'scrollTop', { configurable: true, get() { return tops.get(this) || 0; }, set(v) { if (this.shows) tops.set(this, v); } });
-  t.after(() => { Object.defineProperty(proto, 'shows', shows); delete proto.scrollTop; });
-  return ui;
-}
-
 test('searched from an issue somebody was reading, it is there again at the same place, whatever was typed', async (t) => {
-  const ui = oneColumn(await open(t, program({ mine: [row(1), row(2, { title: '窗帘' })] })), t), { panel } = ui, issue = () => ui.find('[data-mc-scroll="issue"]');
+  const ui = columns(await open(t, program({ mine: [row(1), row(2, { title: '窗帘' })] })), t), { panel } = ui, issue = () => ui.find('[data-mc-scroll="issue"]');
   await ui.tap('.mc-item');
   for (const words of ['', '窗', '没有的']) {
     issue().scrollTop = 40;
@@ -168,6 +158,58 @@ test('searched from an issue somebody was reading, it is there again at the same
     await ui.tap('[data-mc="find-end"]');
     assert.deepEqual([issue().shows, issue().scrollTop, panel.finder.list()], [true, 40, undefined], words);
   }
+});
+
+// Where the bar has room for the field, no box says that somebody searches: the list is in front for the words alone.
+for (const [where, look] of [['in one column', { field: true }], ['beside a folded list', { folded: true }]]) {
+  test(`${where} what is typed over an issue brings the list, and without words the issue is there at the same place`, async (t) => {
+    const ui = columns(await open(t, program({ mine: [row(1), row(2, { title: '窗帘' })] })), t, look), { panel } = ui, { field } = panel.finder;
+    if (look.folded) panel.toggleList(true);
+    const list = () => ui.find('.mc-master .mc-scroll'), issue = () => ui.find('[data-mc-scroll="issue"]');
+    const seen = () => [list().shows, panel.detail?.issue.key, issue()?.shows && issue().scrollTop];
+    list().scrollTop = 30;
+    await ui.tap('.mc-item');
+    issue().scrollTop = 40;
+    assert.deepEqual(seen(), [false, 'LAB-1', 40]);
+    ui.press('f', { meta: true });
+    assert.deepEqual([seen(), ui.doc.activeElement === field], [[false, 'LAB-1', 40], true], 'nothing is typed yet');
+    await ui.type('chuang', { isComposing: true });
+    assert.deepEqual(seen(), [false, 'LAB-1', 40], 'and half a word is none');
+    const found = async () => {
+      await ui.type('窗');
+      await ui.pass(300);
+      assert.deepEqual([list().shows, list().scrollTop, panel.detail?.issue.key, ui.keys()], [true, 0, 'LAB-1', ['LAB-2']]);
+      list().scrollTop = 10;
+    };
+    for (const [way, end] of [['emptied by hand', () => ui.type('')], ['by its button', () => ui.tap('[data-mc="clear-query"]')], ['by Escape', () => panel.back()], ['by Escape in the list', () => { ui.find('.mc-item').focus(); panel.back(); }]]) {
+      await found();
+      await end();
+      assert.deepEqual([seen(), panel.board.query], [[false, 'LAB-1', 40], ''], way);
+      if (panel.finder.on) assert.equal(panel.back(), true, 'without words, Escape ends the search and leaves the issue alone');
+      assert.deepEqual([seen(), panel.finder.on], [[false, 'LAB-1', 40], false], way);
+    }
+    // One that was found takes its place, from its beginning. What is typed over that one brings the list again.
+    await found();
+    await ui.tap('.mc-item');
+    assert.deepEqual(seen(), [false, 'LAB-2', 0]);
+    await ui.type('灯');
+    await ui.pass(300);
+    assert.deepEqual([list().shows, ui.keys(), panel.detail.issue.key], [true, ['LAB-1'], 'LAB-2']);
+    await ui.type('');
+    if (look.folded) panel.toggleList(false);
+    else assert.equal(panel.back() && panel.back(), true);
+    assert.deepEqual([list().shows, list().scrollTop, ui.keys().length], [true, 30, 2], 'and the list is where it was left');
+  });
+}
+
+test('folding the list while it shows what was found puts it away', async (t) => {
+  const ui = columns(await open(t, program({ mine: [row(1), row(2, { title: '窗帘' })] })), t, { folded: true }), { panel } = ui, list = () => ui.find('.mc-master .mc-scroll');
+  await ui.tap('.mc-item');
+  await ui.type('窗');
+  await ui.tap('[data-mc="list-toggle"]');
+  assert.deepEqual([list().shows, panel.detail.issue.key, panel.board.query], [false, 'LAB-1', '窗']);
+  await ui.type('窗帘');
+  assert.equal(list().shows, true, 'other words bring it again');
 });
 
 test('beside an issue the search stands in the bar: Escape in it ends the search first, then leaves the issue', async (t) => {

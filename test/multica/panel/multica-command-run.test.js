@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openPage } from '../../helpers/minidom.js';
+import { columns } from '../areas/fixtures/window.js';
 import { framed } from './framed.js';
 
 const next = () => new Promise((resolve) => setImmediate(resolve));
@@ -67,14 +68,8 @@ async function mount(answers = {}, options = {}) {
 // The command whose row was last brought into sight in the list.
 const seen = (ui) => ui.doc.scrolled.at(-1)?.querySelector('.cli-node')?.dataset.path;
 
-// A window with room for one column, whose bar has none for the tabs: what its styles hide there is not on show.
-function narrow(ui, t) {
-  const proto = Object.getPrototypeOf(ui.root), was = Object.getOwnPropertyDescriptor(proto, 'shows');
-  const hidden = (el) => el.closest('.mc-seg-bar') || el.closest(el.closest('.mc-split')?.classList.contains('mc-selected') ? '.mc-master' : '.mc-detail');
-  Object.defineProperty(proto, 'shows', { configurable: true, get() { return was.get.call(this) && !hidden(this); } });
-  t.after(() => Object.defineProperty(proto, 'shows', was));
-  return ui;
-}
+// A window with room for one column, whose bar has none for the tabs, or with `field` has it for them and for the search.
+const narrow = (ui, t, { field = false } = {}) => columns(ui, t, { field, without: field ? '' : '.mc-seg-bar' });
 const name = (el) => el?.dataset?.path || el?.dataset?.flag || el?.dataset?.key || el?.dataset?.tab || el?.dataset?.mc || el?.dataset?.field || el?.tagName;
 
 test('a command is filled in and run from the bar at its foot, whose line follows the form', async () => {
@@ -646,14 +641,51 @@ test('the tabs and the search stand in the bar of the window, with what the exte
   ui.panel.close();
 });
 
-test('what is searched for in a narrow window is not hidden behind a command', async (t) => {
-  const ui = narrow(await mount(), t);
+for (const [where, look] of [['in its box', {}], ['in the bar', { field: true }]]) {
+  test(`what is searched for ${where} is not hidden behind a command, which is there again afterwards`, async (t) => {
+    const ui = narrow(await mount(), t, look), { panel } = ui, tree = () => ui.find('.cli-tree'), command = () => ui.find('.cli-detail');
+    await ui.open('issue');
+    const { field } = panel.finder, type = (words) => { field.focus(); field.select(); ui.put(field, words); };
+    const seen = () => [tree().shows, command().shows && command().scrollTop, ui.find('.cli-path').textContent, field.value];
+    tree().scrollTop = 30;
+    await ui.choose('issue list');
+    command().scrollTop = 40;
+    const ends = [['by Escape', () => panel.back()], ['by its button', async () => { await ui.tap('[data-mc="cli-clear-query"]'); panel.back(); }], ['emptied by hand', () => { type(''); panel.back(); }]];
+    for (const [way, end] of ends) {
+      type('statu');
+      assert.deepEqual([...seen(), tree().scrollTop], [true, false, 'issue list', 'statu', 0], way);
+      type('status');
+      assert.deepEqual([ui.at() === field, field.value], [true, 'status']);
+      await end();
+      assert.deepEqual([seen(), panel.finder.on], [[false, 40, 'issue list', ''], false], way);
+    }
+    type('status');
+    type('');
+    assert.equal(tree().shows, !look.field, 'without a box the command is there as soon as the words are gone');
+    type('status');
+    await ui.tap('[data-mc="cli-node"][data-path="issue status"]');
+    assert.deepEqual(seen(), [false, 0, 'issue status', 'status'], 'one that was found takes its place');
+    type('');
+    panel.back();
+    await ui.tap('[data-mc="cli-back"]');
+    assert.deepEqual([tree().shows, tree().scrollTop], [true, 30], 'and the list is where it was left');
+    assert.ok([...panel.late.keys()].every((el) => el.isConnected), 'nothing is kept of what was drawn before');
+    panel.close();
+  });
+}
+
+test('what is searched for beside the news is found in the list, in front of a command that was open there', async (t) => {
+  const changes = { from: '2.5.0', to: '2.6.1', added: [{ path: 'issue find', kind: 'read', place: 'issues' }], changed: [], removed: [] };
+  const ui = narrow(await mount({ cliScan: scan({ changes }) }), t, { field: true }), { panel } = ui;
   await ui.open('issue');
   await ui.choose('issue list');
-  const field = () => ui.find('[data-field="cli-query"]');
-  field().focus();
-  ui.put(field(), 'status');
-  assert.ok(ui.find('.cli-tree').shows);
-  assert.deepEqual([ui.at() === field(), field().value], [true, 'status']);
-  ui.panel.close();
+  await ui.tap('[data-mc="cli-tab"][data-tab="news"]');
+  assert.ok(ui.find('.cli-news').shows);
+  const { field } = panel.finder;
+  field.focus();
+  ui.put(field, 'status');
+  assert.deepEqual([ui.find('.cli-tree').shows, ui.find('.cli-path').textContent, field.value], [true, 'issue list', 'status']);
+  panel.back();
+  assert.deepEqual([ui.find('.cli-tree').shows, ui.find('.cli-detail').shows], [false, true]);
+  panel.close();
 });

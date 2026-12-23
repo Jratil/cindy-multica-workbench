@@ -54,9 +54,12 @@ test('a page of rows has them as lines: searched, made, changed and deleted with
   assert.deepEqual([board.took(), ui.lines(), ui.text('.ar-hl h3'), ui.rows()], [['space/open', 'info space', 'labels/list', 'info labels'], ['缺陷 #d92d20', '体验 #2e7d32', '文档 #1565c0'], ['标签'], ['概况', '标签 3']]);
   await ui.key('f', { meta: true });
   assert.deepEqual([ui.at(), ui.panel.finder.out, ui.root.classList.contains('mc-finding')], ['ar-query', true, false], 'its lines are on show already');
+  const page = ui.find('.ar-main');
+  page.scrollTop = 50;
   await ui.type('ar-query', '文');
-  assert.deepEqual(ui.lines(), ['文档 #1565c0']);
+  assert.deepEqual([ui.lines(), page.scrollTop], [['文档 #1565c0'], 0], 'looked at from the first one, also beside the tabs');
   await ui.type('ar-query', '');
+  assert.equal(page.scrollTop, 50);
   await ui.press('新建标签', '.ar-hl');
   await ui.type('ar-f-name', '性能');
   assert.deepEqual([ui.all('.mc-pop .mc-field').length, ui.all('.mc-create').length], [2, 0], 'a form of a few short fields stands at its button');
