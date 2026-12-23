@@ -479,12 +479,19 @@ test('existing checkout verification rejects stale registrations, duplicate occu
   const back = path.join(admin, 'gitdir'), forward = path.join(external, '.git');
   const [reference, original] = [await fs.readFile(back, 'utf8'), await fs.readFile(forward, 'utf8')];
   assert.equal(reference, gitPath(forward) + '\n');
-  await fs.writeFile(back, gitPath(path.join(other, '.git')) + '\n');
+  // Git hides `.git` on Windows, and a hidden file can only be written to where it is.
+  const rewrite = async (file, text) => {
+    const handle = await fs.open(file, 'r+');
+    await handle.truncate();
+    await handle.write(text, 0);
+    await handle.close();
+  };
+  await rewrite(back, gitPath(path.join(other, '.git')) + '\n');
   assert.equal((await info()).ok, false);
-  await fs.writeFile(back, reference);
-  await fs.writeFile(forward, 'gitdir: ' + gitPath(path.join(other, '.git')) + '\n');
+  await rewrite(back, reference);
+  await rewrite(forward, 'gitdir: ' + gitPath(path.join(other, '.git')) + '\n');
   assert.equal((await info()).ok, false);
-  await fs.writeFile(forward, original);
+  await rewrite(forward, original);
   assert.ok((await info()).ok);
 });
 
@@ -522,7 +529,7 @@ test('a project is taken by its own name only, not through a link and not by ano
 test('on Windows a project has two spellings, and a checkout works from either', onWindows, async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
-  const { directory, expected, call, create, destination, worktreeBranch, checkoutKey } = c;
+  const { directory, expected, call, create, destination, worktreeBranch } = c;
   for (const spelled of [gitPath(directory), directory.toUpperCase(), gitPath(directory).toLowerCase()]) assert.deepEqual(await call('multica/project', { directory: spelled }), expected, spelled);
   for (const odd of ['\\\\localhost\\' + directory.replace(':', '$'), '\\\\?\\' + directory, directory + '\\', directory + '\\.', directory.slice(2)]) {
     assert.equal((await call('multica/project', { directory: odd })).ok, false, odd);
@@ -532,7 +539,8 @@ test('on Windows a project has two spellings, and a checkout works from either',
   assert.equal((await call('multica/project', { directory: gitPath(directory) + '/.worktrees/' + path.basename(destination), linkedFrom: gitPath(directory) })).clean, true);
   assert.deepEqual(await call('multica/project', { directory: gitPath(directory), existingBranch: worktreeBranch }),
     { ...expected, branch: worktreeBranch, worktreeDir: gitPath(destination) });
-  for (const name of ['con/x', 'x/nul', 'aux.txt']) assert.equal((await c.preview(name + '-' + checkoutKey, checkoutKey)).ok, name === 'x/nul', name);
+  for (const name of ['con/x', 'x/nul', 'aux.txt']) assert.equal((await c.preview(name + '-9876ac', '9876ac')).error, 'BRANCH_INVALID', name);
+  assert.equal((await c.preview('console/null-9876ac', '9876ac')).ok, true);
 });
 
 test('on Windows the owner\'s line endings make no folder look changed, and a new checkout has them', onWindows, async t => {
@@ -540,7 +548,8 @@ test('on Windows the owner\'s line endings make no folder look changed, and a ne
   const c = await checkoutFixture(t, { GIT_CONFIG_NOSYSTEM: '0' });
   if (!c) return;
   const { tmp, directory, call, create, fixture, destination } = c;
-  for (const autocrlf of ['true', 'input', 'false']) {
+  // A file with the endings of Windows only looks right to the last one, so that comes last.
+  for (const autocrlf of ['false', 'input', 'true']) {
     await fs.writeFile(path.join(tmp, '.gitconfig'), `[core]\n\tautocrlf = ${autocrlf}\n`);
     const ending = autocrlf === 'true' ? '\r\n' : '\n', name = autocrlf + '.txt';
     await fs.writeFile(path.join(directory, name), ['one', 'two', ''].join(ending));
@@ -552,7 +561,6 @@ test('on Windows the owner\'s line endings make no folder look changed, and a ne
     await fs.utimes(path.join(directory, name), later, later);
     assert.equal((await call('multica/project', { directory })).clean, true, autocrlf);
   }
-  await fs.writeFile(path.join(tmp, '.gitconfig'), '[core]\n\tautocrlf = true\n');
   assert.equal((await create({ head: fixture('rev-parse', 'HEAD') })).clean, true);
   assert.equal(await fs.readFile(path.join(destination, 'true.txt'), 'utf8'), 'one\r\ntwo\r\n');
   assert.equal(fixture('-C', destination, 'status', '--porcelain'), '');
@@ -565,8 +573,10 @@ test('on Windows a folder of another account is read once its owner has called i
   const icacls = (...args) => execFileSync(process.env.SystemRoot + '\\System32\\icacls.exe', args, { stdio: 'ignore', windowsHide: true });
   try { icacls(directory, '/setowner', 'SYSTEM', '/T', '/C', '/Q'); } catch { return t.skip('the account running the tests may not give a folder away'); }
   const info = () => call('multica/project', { directory, checkoutPreview: true });
+  // An empty entry takes back what the computer may have for everybody.
+  await fs.writeFile(path.join(tmp, '.gitconfig'), '[safe]\n\tdirectory =\n');
   assert.equal((await info()).checkoutAvailable ?? false, false);
-  await fs.writeFile(path.join(tmp, '.gitconfig'), `[safe]\n\tdirectory = ${gitPath(directory)}\n`);
+  await fs.appendFile(path.join(tmp, '.gitconfig'), `\tdirectory = ${gitPath(directory)}\n`);
   const { branches, ...rest } = await info();
   assert.deepEqual([rest, branches.length], [{ ...expected, checkoutAvailable: true }, 1]);
 });

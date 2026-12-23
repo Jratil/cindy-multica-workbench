@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createHandler, serialize } from '../../../plugin/node/multica/handler.cjs';
-import { system } from '../../../plugin/node/system/index.cjs';
+import { limits, system } from '../../../plugin/node/system/index.cjs';
 import { image, mac, temporary } from './fixtures/native.js';
 
 const directory = '/trusted/example cli', fingerprint = '1'.repeat(64);
@@ -200,7 +200,7 @@ test('probe follows advertised paths, accepts either help stream, and reports sy
     });
     assert.equal(result.missing.includes('issue list --fields'), simple);
     assert.equal(f.calls.length, simple ? 26 : 28);
-    assert.ok(f.calls.every(c => !c.api && !c.profile && !c.session && c.timeoutMs <= 2000 && c.maxBytes <= 131072));
+    assert.ok(f.calls.every(c => !c.api && !c.profile && !c.session && c.timeoutMs <= limits.page && c.maxBytes <= 131072));
     assert.ok(f.calls.every(c => ['--version', '--help'].includes(c.args.at(-1)) && !c.args.includes('login')));
     assert.deepEqual(f.calls[0].args, ['--help']);
     assert.deepEqual(f.calls[1].args, ['--version']);

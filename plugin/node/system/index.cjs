@@ -17,6 +17,7 @@
 //   closed(stat, only)         whether a folder is the owner's to write, with `only` nobody else's to read either
 //   open(file)                 a file opened to be read, never through a link
 //
+//   limits                     how long one page of the CLI's help may take, all a connection has to learn, and all there are
 //   start({ executable, args, config, home, gate, input })
 //                              one command of the CLI. `config` is the sign-in file it may read, `gate` its only way out
 //                              (../shared/isolation.cjs). Throws LINE_TOO_LONG before anything runs
@@ -37,5 +38,6 @@
 const FILES = { darwin: './mac.cjs', win32: './windows.cjs' };
 
 const systemOf = platform => (Object.hasOwn(FILES, platform) ? require(FILES[platform]) : null);
+const system = systemOf(process.platform);
 
-module.exports = { system: systemOf(process.platform), systemOf };
+module.exports = { system, systemOf, limits: system?.limits ?? systemOf('darwin').limits };

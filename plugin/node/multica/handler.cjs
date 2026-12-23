@@ -6,7 +6,7 @@
 const { facts, metadata, sectionRows } = require('./board/sections.cjs');
 const { sections, getChoices } = require('./board/fields.cjs');
 const extras = require('./board/extras.cjs');
-const { system } = require('../system/index.cjs');
+const { system, limits } = require('../system/index.cjs');
 const { inspect } = require('../shared/executable.cjs');
 const { discover } = require('./cli/discovery.cjs');
 const { checkoutKeyValid } = require('../project/project.cjs');
@@ -508,7 +508,7 @@ function createHandler({ runProgram, inspectProgram = inspect, now = Date.now, e
       const tokens = path.split(' ');
       const parentPath = tokens.slice(0, -1).join(' ');
       const read = async name => {
-        const r = await execute([...(name ? name.split(' ') : []), '--help'], 2000, 256 * 1024);
+        const r = await execute([...(name ? name.split(' ') : []), '--help'], limits.page, 256 * 1024);
         check(r.code === 0, 'CLI_UNSUPPORTED');
         const node = cli.pick([r.stdout, r.stderr], name);
         check(node, 'CLI_UNSUPPORTED');

@@ -12,6 +12,8 @@ const path = require('node:path').win32;
 const BIG = { bigint: true };
 // The longest command line, in UTF-16 units with the zero at its end.
 const LINE = 32767;
+// A virus scanner looks at a program whenever it starts, and may hold up one it has not met before for some seconds.
+const limits = { page: 12000, connection: 45000, whole: 75000 };
 // How long the output of a program that is over may be held open by something it started, and how long ending one may take.
 const LEFT = 1000, ENDING = 5000;
 // Nothing ever listens on port 0, so a request that goes there fails at once.
@@ -281,7 +283,7 @@ function create({ fs = files, env = process.env, spawn = child_process.spawn } =
   }
 
   return {
-    program, home, folders, shown, same, checkFolder, checkProgram, checkFormat, stamp, foreign: () => false, closed: () => true, open, start, box: null,
+    program, home, folders, shown, same, checkFolder, checkProgram, checkFormat, stamp, foreign: () => false, closed: () => true, open, limits, start, box: null,
     git, gitSettings, gitRoot, gitFolder, gitPath, gitName: part => !DEVICE.test(part), readGit, writeGit,
   };
 }

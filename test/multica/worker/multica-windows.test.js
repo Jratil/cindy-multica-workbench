@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
+import { limits, systemOf } from '../../../plugin/node/system/index.cjs';
 import windowsModule from '../../../plugin/node/system/windows.cjs';
 import isolation from '../../../plugin/node/shared/isolation.cjs';
 import executables from '../../../plugin/node/shared/executable.cjs';
@@ -100,6 +101,13 @@ test('what is opened is the file that was looked at', async () => {
   assert.deepEqual([await opened(), closed], [true, 0]);
   assert.deepEqual([await opened({ ino: 9n }), await opened({ dev: 9n }), closed], [false, false, 2]);
   assert.equal(await create({ env, fs: { lstat: async () => stat({ isFile: () => false }), open: () => assert.fail('a link is not opened') } }).open('C:\\x').then(() => true, () => false), false);
+});
+
+test('help may take longer where every start of a program is scanned, and all of it still fits into one request', () => {
+  const [mac, windows] = ['darwin', 'win32'].map(platform => systemOf(platform).limits);
+  assert.deepEqual(mac, { page: 2000, connection: 15000, whole: 60000 });
+  assert.ok(Object.keys(mac).every(name => windows[name] > mac[name]) && windows.page * 3 < windows.connection && windows.connection < windows.whole && windows.whole < 85000);
+  assert.deepEqual(limits, process.platform === 'win32' ? windows : mac, 'a system without rules of its own has those of the Mac, and runs nothing');
 });
 
 // Processes that only say what they are told to. `calls` are the programs started, in order.

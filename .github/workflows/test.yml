@@ -23,3 +23,14 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+
+  # The official CLI for Windows under the worker, with a made-up board.
+  official:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test test/official/windows.mjs

@@ -90,6 +90,8 @@ const open = file => fs.open(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLL
 
 // ---- Programs ----
 
+const limits = { page: 2000, connection: 15000, whole: 60000 };
+
 // In the sandbox a program starts no other one, so it ends alone.
 function begin(command, { cwd, env, input = false }) {
   const child = spawn(SANDBOX, command, { cwd, env, shell: false, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
@@ -262,7 +264,7 @@ function writeGit(project, args, env, scope) {
 }
 
 module.exports = {
-  program, home, folders, shown, same, checkFolder, checkProgram, checkFormat, stamp, foreign, closed, open, start, box,
+  program, home, folders, shown, same, checkFolder, checkProgram, checkFormat, stamp, foreign, closed, open, limits, start, box,
   git, gitSettings: async () => [], gitRoot, gitFolder: text => path.isAbsolute(text) && path.resolve(text) === text ? text : '',
   gitPath: folder => folder, gitName: () => true, readGit, writeGit,
 };

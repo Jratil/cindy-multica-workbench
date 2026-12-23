@@ -3,6 +3,7 @@
 // What the connected program can do, learned from its help: one page per command, and only of commands their parent lists. The
 // order counts, because time and output are limited: the account checks and the list and detail of issues come first.
 const feature = require('../board/fields.cjs');
+const { limits } = require('../../system/index.cjs');
 const { unstyle } = require('../board/records.cjs');
 const { versionOf } = require('./scan.cjs');
 const { FEATURES, POSITIONALS, evaluate, everyUse, idlePaths, runnable, capabilities: featureCapabilities } = require('../features/index.cjs');
@@ -155,14 +156,14 @@ async function discover(execute, now, detect = false, readOnly = false, details 
   const paths = account ? ACCOUNT_PATHS : detect ? DETECT_PATHS : !readOnly ? PATHS : extended ? EXTENDED_PATHS :
     own.length ? PATHS.filter(path => DETAIL_PATHS.includes(path) || own.includes(path)) : thread ? THREAD_PATHS : details ? DETAIL_PATHS : READ_PATHS;
   let bytes = 1024 * 1024, partial = false, version = '';
-  const end = now() + 15000, tree = new Map(previous?.tree);
+  const end = now() + limits.connection, tree = new Map(previous?.tree);
   async function read(args) {
     const remaining = end - now();
     if (remaining <= 0 || bytes <= 0) { partial = true; return null; }
     const maxBytes = Math.min(bytes, 128 * 1024);
     let result;
     try {
-      result = await execute(args, Math.min(2000, remaining), maxBytes);
+      result = await execute(args, Math.min(limits.page, remaining), maxBytes);
     } catch (e) {
       if (e.code !== 'TIMEOUT' && e.code !== 'SCHEMA_UNKNOWN') throw e;
       bytes -= maxBytes;

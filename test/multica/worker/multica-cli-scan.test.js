@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { createHandler } from '../../../plugin/node/multica/handler.cjs';
 import cliScan from '../../../plugin/node/multica/cli/scan.cjs';
 import isolation from '../../../plugin/node/shared/isolation.cjs';
-import { system } from '../../../plugin/node/system/index.cjs';
+import { limits, system } from '../../../plugin/node/system/index.cjs';
 import { compile, image, temporary, withCompiler } from './fixtures/native.js';
 
 const { parseNode, classify, walk, scanResult, runArgs, cleanOutput } = cliScan;
@@ -121,7 +121,7 @@ test('the scan walks every help level offline, one process at a time, and keeps 
   assert.equal(scan.location, directory + '/multica', 'outside the home folder the path is shown as it is');
   assert.equal(f.online().length, 0);
   assert.equal(f.peak(), 1);
-  assert.ok(f.calls.every(c => !c.api && !c.profile && c.timeoutMs <= 2000 && ['--help', '--version'].includes(c.args.at(-1))));
+  assert.ok(f.calls.every(c => !c.api && !c.profile && c.timeoutMs <= limits.page && ['--help', '--version'].includes(c.args.at(-1))));
   const byPath = Object.fromEntries(scan.nodes.map(n => [n.path, n]));
   assert.deepEqual(scan.nodes.slice(0, 3).map(n => n.path), ['issue', 'issue list', 'issue status']);
   assert.deepEqual(scan.nodes.filter(n => !n.path.includes(' ')).map(n => n.path),
@@ -218,17 +218,17 @@ test('a scan stops at its node, time and byte limits and reports a partial tree'
   }
   const leaf = 'USAGE\n  multica leaf [flags]';
   const execute = async args => ok(many[args.slice(0, -1).join(' ')] ?? leaf);
-  const limits = { nodes: 200, ms: 60000, call: 2000, bytes: 8 * 1024 * 1024, depth: 8 };
-  const capped = await walk(execute, Date.now, limits);
+  const most = { nodes: 200, ms: 60000, call: 2000, bytes: 8 * 1024 * 1024, depth: 8 };
+  const capped = await walk(execute, Date.now, most);
   assert.equal(capped.tree.size, 200);
   assert.equal(capped.partial, true);
   let t = 0;
-  const slow = await walk(async args => { t += 1000; return execute(args); }, () => t, { ...limits, nodes: 5000, ms: 10000 });
+  const slow = await walk(async args => { t += 1000; return execute(args); }, () => t, { ...most, nodes: 5000, ms: 10000 });
   assert.equal(slow.partial, true);
   assert.ok(slow.tree.size <= 11);
-  const small = await walk(execute, Date.now, { ...limits, nodes: 5000, bytes: 4000 });
+  const small = await walk(execute, Date.now, { ...most, nodes: 5000, bytes: 4000 });
   assert.equal(small.partial, true);
-  const full = scanResult(await walk(execute, Date.now, { ...limits, nodes: 5000 }));
+  const full = scanResult(await walk(execute, Date.now, { ...most, nodes: 5000 }));
   assert.equal(full.nodes.length, 44 * 41);
   assert.equal(full.partial, false);
 });

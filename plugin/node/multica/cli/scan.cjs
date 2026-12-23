@@ -6,11 +6,12 @@ const { evaluate, usesByPath } = require('../features/index.cjs');
 const { readLeaves } = require('../variants/index.cjs');
 const { placeOf } = require('./places.cjs');
 const { SGR, INVALID, unsafe, check, cut, decode } = require('../board/records.cjs');
+const { limits } = require('../../system/index.cjs');
 
 const NAME = /^[a-z][a-z0-9_-]{0,47}$/;
 // The types of flags as the help prints them. With back quotes in a description its quoted words stand there instead.
 const TYPE = /^(?:bools?|strings?|stringArray|stringSlice|stringTo[A-Z][a-z0-9]+|u?ints?|u?int(?:8|16|32|64)|floats?|float(?:32|64)|durations?|count|value)$/;
-const LIMITS = { nodes: 1500, ms: 60000, call: 2000, bytes: 8 * 1024 * 1024, depth: 8 };
+const LIMITS = { nodes: 1500, ms: limits.whole, call: limits.page, bytes: 8 * 1024 * 1024, depth: 8 };
 // A command runs without a question when its last word is known to read (../variants) and its summary begins like this.
 const READ_VERB = /^(?:lists?|gets?|shows?|search(?:es)?|prints?|reads?|chronological|overview)\b/i;
 // Reading secrets asks first, like a change.
@@ -155,18 +156,18 @@ function versionOf(streams) {
   return out;
 }
 
-async function walk(execute, now, limits = LIMITS) {
-  const end = now() + limits.ms;
-  let bytes = limits.bytes, partial = false, info = {};
+async function walk(execute, now, most = LIMITS) {
+  const end = now() + most.ms;
+  let bytes = most.bytes, partial = false, info = {};
   const tree = new Map(), queue = [''], unreadable = [];
   while (queue.length) {
     const remaining = end - now();
-    if (tree.size >= limits.nodes || remaining <= 0 || bytes <= 0) { partial = true; break; }
+    if (tree.size >= most.nodes || remaining <= 0 || bytes <= 0) { partial = true; break; }
     const path = queue.shift();
     const cap = Math.min(bytes, 256 * 1024);
     let result;
     try {
-      result = await execute([...(path ? path.split(' ') : []), '--help'], Math.min(limits.call, remaining), cap);
+      result = await execute([...(path ? path.split(' ') : []), '--help'], Math.min(most.call, remaining), cap);
     } catch (e) {
       if (e.code !== 'TIMEOUT' && e.code !== 'SCHEMA_UNKNOWN') throw e;
       bytes -= cap;
@@ -185,7 +186,7 @@ async function walk(execute, now, limits = LIMITS) {
     tree.set(path, node);
     if (!path && node.flags.get('version')?.kind === 'bool' && !node.flags.get('version').inherited) {
       try {
-        const r = await execute(['--version'], Math.min(limits.call, Math.max(1, end - now())), 64 * 1024);
+        const r = await execute(['--version'], Math.min(most.call, Math.max(1, end - now())), 64 * 1024);
         if (r.code === 0) info = versionOf([r.stdout, r.stderr]);
       } catch (e) {
         if (e.code !== 'TIMEOUT' && e.code !== 'SCHEMA_UNKNOWN') throw e;
@@ -194,7 +195,7 @@ async function walk(execute, now, limits = LIMITS) {
     for (const name of node.commands.keys()) {
       if (name === 'help' || !NAME.test(name)) continue;
       const child = path ? path + ' ' + name : name;
-      if (child.split(' ').length > limits.depth) { partial = true; continue; }
+      if (child.split(' ').length > most.depth) { partial = true; continue; }
       queue.push(child);
     }
   }

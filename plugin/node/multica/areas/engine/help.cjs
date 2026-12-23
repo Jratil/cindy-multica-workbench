@@ -3,8 +3,9 @@
 // The help of the connected program for the areas: one page per command, and none that the page above it does not list. They
 // are kept for this very program, cut down to arguments, options and what a group lists.
 const cli = require('../../cli/scan.cjs');
+const { limits } = require('../../../system/index.cjs');
 
-const PAGE = { ms: 2000, bytes: 256 * 1024 };
+const PAGE = { ms: limits.page, bytes: 256 * 1024 };
 
 // An argument named for an ID: <id>, <agent-id>, [workspace-id|slug|prefix], or like the records of its group: <view> in
 // `view get`.

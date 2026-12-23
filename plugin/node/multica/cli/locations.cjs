@@ -4,7 +4,7 @@
 // PATH is asked, and no request names one.
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { system } = require('../../system/index.cjs');
+const { system, limits } = require('../../system/index.cjs');
 const { decode, origin, unstyle } = require('../board/records.cjs');
 const { profileFile } = require('../../shared/isolation.cjs');
 
@@ -89,7 +89,7 @@ async function detectAddresses(plan, execute, now, enumerate = profiles) {
     if (remaining <= 0 || candidates.length >= LIMIT) { partial = true; break; }
     const args = profile === null ? ['config', 'show'] : ['--profile', profile, 'config', 'show'];
     try {
-      const r = await execute(args, Math.min(remaining, 2000), 65536, { localConfig: true, profile, session: {} });
+      const r = await execute(args, Math.min(remaining, limits.page), 65536, { localConfig: true, profile, session: {} });
       if (r.code !== 0) { partial = true; continue; }
       const pair = addresses(r.stdout);
       if (!pair) { partial = true; continue; }
