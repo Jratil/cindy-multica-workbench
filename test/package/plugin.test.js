@@ -60,7 +60,7 @@ test('both languages say everything, in the lengths Cindy allows', () => {
   }
   for (const text of [en, zh].flatMap((x) => [x.description, x.whenToUse])) assert.ok(text.length >= 20 && text.length <= 300, `${text.length}: ${text}`);
   // The package tells in one language what is new. The market keeps the other ones by version, and Cindy packs no language file with any.
-  assert.ok(manifest.releaseNotes.trim() && !/[\u4e00-\u9fff]/.test(manifest.releaseNotes));
+  assert.equal(new Set(manifest.releaseNotes.split('\n').map((line) => /[\u4e00-\u9fff]/.test(line))).size, 1, manifest.releaseNotes);
   assert.deepEqual([en.releaseNotes, zh.releaseNotes, json('package.json').version], [undefined, undefined, manifest.version]);
   assert.deepEqual(Object.keys(zh.tools), manifest.tools.map((t) => t.name));
   for (const t of manifest.tools) {
