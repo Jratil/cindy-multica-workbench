@@ -8,14 +8,15 @@ import { onProgram } from './fixtures/program.js';
 import { mount, settle, text } from './fixtures/window.js';
 
 const [HELPER, KEEPER, STUDIO, CLAUDE, CODEX, STYLE, SHOTS, TOKENS, NEW] = [10, 11, 90, 20, 21, 40, 41, 50, 60].map(id);
-const at = new Date(Date.now() - 86400e3).toISOString(), day = new Date(Date.now() - 86400e3).toLocaleDateString('sv');
+// Machines stand in the order they were seen in, so all of them were at one moment.
+const seen = new Date().toISOString(), at = new Date(Date.now() - 86400e3).toISOString(), day = new Date(Date.now() - 86400e3).toLocaleDateString('sv');
 const agent = (n, name, more = {}) => ({ id: n, workspace_id: WORKSPACE, runtime_id: CLAUDE, runtime_ids: [CLAUDE], name, status: 'idle', owner_id: ACTOR, archived_at: null, skills: [], created_at: at, updated_at: at, ...more });
 const has = (...list) => list.map((n) => ({ id: n, name: 'x', enabled: true }));
 const skill = (n, name, more = {}) => ({ id: n, workspace_id: WORKSPACE, name, description: name + '的用法', config: { origin: { type: 'github', source_url: 'https://github.com/lab/skills/tree/main/frontend' } }, created_by: OTHER, created_at: at, updated_at: at, visibility: 'workspace', visible_to: [], ...more });
 const file = { id: TOKENS, skill_id: STYLE, path: 'tokens.md', content: '# 颜色\n\n只用变量。', size: 21, created_at: at, updated_at: at };
 const whole = (more = {}) => ({ ...skill(STYLE, '前端规范'), revision: 4, content: '---\nname: 前端规范\n---\n\n# 什么时候用\n\n改页面之前先读。', files: [file], ...more });
 const runtime = (n, tool, more = {}) => ({ id: n, workspace_id: WORKSPACE, daemon_id: STUDIO, name: tool + ' (studio.local)', custom_name: '工作室 Mac', provider: tool.toLowerCase(), status: 'online', device_info: 'studio.local · 2.1.40', metadata: { version: '2.1.40', cli_version: '2.5.0' },
-  owner_id: ACTOR, max_concurrent_tasks: null, last_seen_at: new Date().toISOString(), created_at: at, updated_at: at, ...more });
+  owner_id: ACTOR, max_concurrent_tasks: null, last_seen_at: seen, created_at: at, updated_at: at, ...more });
 const used = (more = {}) => ({ runtime_id: CLAUDE, date: day, provider: 'claude', model: 'claude-opus', input_tokens: 1200000, output_tokens: 300000, cache_read_tokens: 4000000, cache_write_tokens: 500000, cost_usd_ticks: 25_000_000_000, ...more });
 
 const skills = (answers = {}) => {

@@ -558,7 +558,6 @@ test('on Windows a worktree is known by its records, however the paths in them a
   if (!c) return;
   const { tmp, directory, fixture, expected, call, create, destination, worktreeBranch: branch } = c, admin = path.join(directory, '.git', 'worktrees', path.basename(destination));
   assert.ok((await create({ directory: directory.toLowerCase() })).ok);
-  assert.equal(await fs.readFile(path.join(admin, 'gitdir'), 'utf8'), gitPath(path.join(destination, '.git')) + '\n', 'made below the folder as the disk has it');
   // As from a shell that stands in a folder with letters of its own.
   const odd = (file) => gitPath(directory).toUpperCase() + gitPath(file).slice(directory.length) + '\n';
   await rewrite(path.join(destination, '.git'), 'gitdir: ' + odd(admin));

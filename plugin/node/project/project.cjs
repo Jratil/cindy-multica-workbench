@@ -293,7 +293,7 @@ async function checkoutSite(project, directory, id = '') {
   try {
     const nested = /\/(?:\.worktrees|\.claude\/worktrees|\.cindy-worktrees|\.xdt-worktrees)(?:\/|$)/i;
     if (!system.same(project.root, directory) || [directory, project.repo.common].some(at => nested.test(system.gitPath(at)))) return null;
-    const parent = path.join(project.root, '.worktrees');
+    const parent = path.join(directory, '.worktrees');
     const ignore = path.join(parent, '.gitignore');
     const pins = new Map();
     const pin = async (dir, privateMode = false) => {
@@ -313,7 +313,7 @@ async function checkoutSite(project, directory, id = '') {
       const dir = path.join(project.repo.common, suffix);
       if (!await absent(dir)) await pin(dir);
     }
-    await pin(project.root);
+    await pin(directory);
     const tracked = await trackedEntries(project);
     if (tracked.has('.worktrees')) return null;
     if (!await absent(parent)) {
