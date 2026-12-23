@@ -200,7 +200,8 @@ test('probe follows advertised paths, accepts either help stream, and reports sy
     });
     assert.equal(result.missing.includes('issue list --fields'), simple);
     assert.equal(f.calls.length, simple ? 26 : 28);
-    assert.ok(f.calls.every(c => !c.api && !c.profile && !c.session && c.timeoutMs <= limits.page && c.maxBytes <= 131072));
+    assert.ok(f.calls.every(c => !c.api && !c.profile && !c.session && c.maxBytes <= 131072));
+    assert.equal(Math.max(...f.calls.map(c => c.timeoutMs)), limits.page);
     assert.ok(f.calls.every(c => ['--version', '--help'].includes(c.args.at(-1)) && !c.args.includes('login')));
     assert.deepEqual(f.calls[0].args, ['--help']);
     assert.deepEqual(f.calls[1].args, ['--version']);

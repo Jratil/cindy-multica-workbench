@@ -121,7 +121,8 @@ test('the scan walks every help level offline, one process at a time, and keeps 
   assert.equal(scan.location, directory + '/multica', 'outside the home folder the path is shown as it is');
   assert.equal(f.online().length, 0);
   assert.equal(f.peak(), 1);
-  assert.ok(f.calls.every(c => !c.api && !c.profile && c.timeoutMs <= limits.page && ['--help', '--version'].includes(c.args.at(-1))));
+  assert.ok(f.calls.every(c => !c.api && !c.profile && ['--help', '--version'].includes(c.args.at(-1))));
+  assert.equal(Math.max(...f.calls.map(c => c.timeoutMs)), limits.page);
   const byPath = Object.fromEntries(scan.nodes.map(n => [n.path, n]));
   assert.deepEqual(scan.nodes.slice(0, 3).map(n => n.path), ['issue', 'issue list', 'issue status']);
   assert.deepEqual(scan.nodes.filter(n => !n.path.includes(' ')).map(n => n.path),
@@ -346,11 +347,14 @@ test('run output is capped and cleaned; a refused route or a lost change is repo
   reject(await f.run('cliRun', { ...scope, path: 'issue status', args: ['LAB-237', 'done'], flags: {}, confirmed: true }), 'RUN_UNCERTAIN');
   f.responses['issue status'] = Object.assign(new Error(), { code: 'ACTOR_CHANGED' });
   reject(await f.run('cliRun', { ...scope, path: 'issue status', args: ['LAB-237', 'done'], flags: {}, confirmed: true }), 'RUN_UNCERTAIN');
-  f.responses['issue status'] = Object.assign(new Error(), { code: 'ROUTE_REFUSED' });
-  reject(await f.run('cliRun', { ...scope, path: 'issue status', args: ['LAB-237', 'done'], flags: {}, confirmed: true }), 'ROUTE_REFUSED');
+  // Turned away before it reached the board, or never started.
+  for (const code of ['ROUTE_REFUSED', 'LINE_TOO_LONG']) {
+    f.responses['issue status'] = Object.assign(new Error(), { code });
+    reject(await f.run('cliRun', { ...scope, path: 'issue status', args: ['LAB-237', 'done'], flags: {}, confirmed: true }), code);
+  }
   f.responses['issue list'] = Object.assign(new Error(), { code: 'TIMEOUT' });
   reject(await f.run('cliRun', { ...scope, path: 'issue list', args: [], flags: {} }), 'TIMEOUT');
-  assert.equal(f.online().filter(c => c.args.includes('status') && c.args.includes('done')).length, 3);
+  assert.equal(f.online().filter(c => c.args.includes('status') && c.args.includes('done')).length, 4, 'each of them once');
   assert.equal(cleanOutput('x\u2066y\u0000'), 'x\ufffdy\ufffd');
   f.responses['issue list'] = json({ 'na\u202eme': ['ok', 'evil\u202etxt.exe'] });
   assert.deepEqual((await f.run('cliRun', { ...scope, path: 'issue list', args: [], flags: {} })).json, { 'na\ufffdme': ['ok', 'evil\ufffdtxt.exe'] });

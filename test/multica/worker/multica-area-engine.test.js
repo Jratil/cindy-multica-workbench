@@ -614,7 +614,7 @@ test('a change that was turned down is told apart from one that may have been ma
     [said(5, 'The request was invalid. Check the values you provided.'), 'REFUSED'], [said(3, 'You do not have permission to access this resource.'), 'NOT_ALLOWED'], [said(4, 'not found'), 'GONE'],
     [said(1, '429'), 'BUSY'],
     [said(1, '--watts must be between 1 and 40 (got 60)'), 'REFUSED', '--watts must be between 1 and 40 (got 60)'], [said(1, 'invalid argument "x" for "--watts" flag'), 'REFUSED', 'invalid argument "x" for "--watts" flag'],
-    [Object.assign(new Error(), { code: 'UNSUPPORTED' }), 'UNSUPPORTED']]) assert.deepEqual(await end(answer), fail(code, reason), answer.stderr ?? code);
+    ...['UNSUPPORTED', 'LINE_TOO_LONG'].map(code => [Object.assign(new Error(), { code }), code])]) assert.deepEqual(await end(answer), fail(code, reason), answer.stderr ?? code);
   for (const answer of [said(2, 'Request timed out'), said(1, 'The service is unavailable (server error).'), said(1, 'something odd'), said(-1, ''), said(3, 'Your session has expired'),
     ...['TIMEOUT', 'ROUTE_REFUSED', 'CLI_CHANGED', 'ACTOR_CHANGED', 'SCHEMA_UNKNOWN'].map(code => Object.assign(new Error(), { code }))]) {
     assert.deepEqual(await end(answer), fail('EDIT_UNCERTAIN'), answer.stderr ?? answer.code);

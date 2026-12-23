@@ -653,6 +653,21 @@ test('without Git the page says what to install, and the branch can be checked a
   ui.routes.project = { clean: true, branch: 'feature' };
   await ui.tap('project');
   assert.equal(ui.btn('review').disabled, false);
+  // Gone by the time the task starts: back at the form, what was checked before does not count any more.
+  ui.fill('alias', 'Hike');
+  ui.fill('text', 'Go.');
+  await ui.tap('review');
+  ui.routes.start = { ok: false, error: 'GIT_MISSING' };
+  await ui.tap('dispatch');
+  assert.match(ui.root.textContent, /没有找到 Git for Windows/);
+  assert.equal(ui.btn('review')?.disabled, true);
+});
+
+test('a program picked on Windows goes by the name it has there', async () => {
+  const ui = await mount({ state: { enabled: true }, pick: { file: 'multica.exe', pickId: 'opaque' } });
+  await ui.tap('configure');
+  await ui.tap('pick');
+  assert.equal(ui.root.querySelector('.mc-picker .mc-key').textContent, 'multica.exe');
 });
 
 test('dispatch sends only the owner’s input for a checked project, never board data, and checks again after a branch change', async () => {
@@ -1807,6 +1822,16 @@ test('an existing base name offers both a distinct new branch and reuse of a dir
   assert.deepEqual(ui.requests.at(-1), ['start', { projectId: 'target-p', branchId: 'calendar-ref', branch: 'feature/REF-278',
     alias: 'Demo', text: 'Check dates.', connectionId: first.id, issueId: issue.id, permission: 'ask' }]);
   assert.doesNotMatch(JSON.stringify(ui.requests), /old location|worktreeDir/);
+});
+
+test('a worktree on a drive of Windows is as good as any other, one without a place is not', async () => {
+  for (const [worktreeDir, taken] of [['D:/trees/calendar', true], ['trees/calendar', false]]) {
+    const ui = await worktreeForm({ ...wtCheck, branches: localOptions });
+    ui.routes.project = (p) => ({ ...chooseLocal(p), worktreeDir });
+    await ui.tap('branch-ref', 0);
+    await ui.tap('use-branch');
+    assert.deepEqual([!ui.btn('review').disabled, ui.root.textContent.includes(worktreeDir)], [taken, taken], worktreeDir);
+  }
 });
 
 test('existing branch filters retain the server-issued choice and a fresh tree never renames it', async () => {

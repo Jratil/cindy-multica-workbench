@@ -56,7 +56,7 @@ function setup({ connected = true, directory = BIN } = {}) {
 
 test('what system a computer has shows in its paths', () => {
   assert.deepEqual(['C:\\Users\\Lin', 'd:/work', '~\\.multica\\bin'].filter(path => !windowsPath(path)), []);
-  assert.deepEqual(['/Users/lin', '~/.multica/bin', 'C:', 'C:work', '\\\\server\\share', '', undefined, null].filter(windowsPath), []);
+  assert.deepEqual(['/Users/lin', '~/.multica/bin', 'C:', 'C:work', '\\\\server\\share', '', undefined, null, ['C:\\work']].filter(windowsPath), []);
   assert.deepEqual([BIN, BIN + '\\', 'D:/bin', '/opt/homebrew/bin', '/opt/homebrew/bin/'].map(programIn),
     [BIN + '\\multica.exe', BIN + '\\multica.exe', 'D:/bin\\multica.exe', '/opt/homebrew/bin/multica', '/opt/homebrew/bin/multica']);
   assert.ok(samePlace('C:\\Users\\Lin\\Work\\', 'c:/users/lin/work') && !samePlace('C:/work', 'C:/works') && !samePlace('/Users/Lin', '/users/lin'));
@@ -133,7 +133,7 @@ test('a project is one, however its path is spelled', async () => {
   const projectId = projects[0].id, seen = await v.ok('project', { projectId });
   assert.deepEqual([seen.worktreeRoot, seen.worktree], [PROJECT + '/.worktrees', true]);
   const start = { projectId, alias: 'Lamp', text: 'Go.', branch: 'main', permission: 'ask' };
-  v.task.workingDir = 'c:/Users/Lin/Work/Dock';
+  Object.assign(v.task, { workingDir: 'c:/Users/Lin/Work/Dock', projectDir: 'c:\\users\\lin\\work\\dock' });
   const { binding } = await v.ok('start', start);
   assert.deepEqual([binding.placement, binding.pending], [{ project: 'verified', cwd: 'root' }, undefined]);
   // Another folder is still another folder.
@@ -142,6 +142,17 @@ test('a project is one, however its path is spelled', async () => {
   const { projects: [again] } = await other.ok('targets');
   await other.ok('project', { projectId: again.id });
   assert.equal((await other.call('start', { ...start, projectId: again.id })).error, 'PROJECT_UNVERIFIED');
+});
+
+test('a folder that got changes meanwhile is named once, whatever its spelling', async () => {
+  const v = setup({ connected: false }), main = { branch: 'main', head: HEAD };
+  let clean = true;
+  v.replies.project = p => p.existingBranch ? { ...main, clean, worktreeDir: 'c:/users/lin/work/dock' } : { ...main, clean: true, branches: [{ ...main, checkedOut: true, treeName: 'dock' }] };
+  const projectId = (await v.ok('targets')).projects[0].id, { branches: [{ id: branchId }] } = await v.ok('project', { projectId });
+  await v.ok('project', { projectId, branchId });
+  clean = false;
+  await v.ok('start', { projectId, branchId, alias: 'Lamp', text: 'Go.', branch: 'main', permission: 'ask' });
+  assert.equal(v.dialogs[0].body.split('\n')[1], PROJECT, 'no name of a project in front, as another folder has');
 });
 
 test('a branch that is checked out somewhere on Windows can be used there', async () => {

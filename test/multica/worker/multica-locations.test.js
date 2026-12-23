@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { addresses, profiles, locate, detectAddresses } from '../../../plugin/node/multica/cli/locations.cjs';
 import { profileFile, runProgram } from '../../../plugin/node/shared/isolation.cjs';
-import { mac, temporary } from './fixtures/native.js';
+import { mac, onWindows, temporary } from './fixtures/native.js';
 
 const web = 'https://board.example.org', api = 'https://api.example.org:8443';
 
@@ -57,6 +57,14 @@ test('default and named configuration metadata stay separate, excluding siblings
   await fs.unlink(path.join(root, 'config.json'));
   assert.deepEqual(await profiles(true, home), { names:['demo.dev'], partial:false });
   await assert.rejects(profileFile(home, null, {}), { code:'AUTH_REQUIRED' });
+});
+
+test('on Windows the folders of a profile may be written in upper or lower case', onWindows, async t => {
+  const home = await temporary(t, 'sample-locations-'), dir = path.join(home, '.Multica', 'Profiles', 'demo');
+  await fs.mkdir(dir, { recursive:true });
+  await fs.writeFile(path.join(dir, 'config.json'), 'not a config');
+  assert.deepEqual(await profiles(true, home), { names:['demo'], partial:false });
+  assert.equal(await profileFile(home, 'demo', {}), path.join(home, '.multica', 'profiles', 'demo', 'config.json'));
 });
 
 test('the offline config mode refuses every other command, injected tail and mismatched scope', async () => {

@@ -496,6 +496,14 @@ test('without a scannable CLI the menu and the page have extensions alone, and w
   none.panel.close();
 });
 
+test('where the system has no extensions the tab says so and offers nothing', async () => {
+  const ui = await mount({ routes: { extensions: { items: [], offers: [], absent: true } } });
+  await ui.open();
+  assert.match(text(ui.root), /扩展还不能在 Windows 上用.*Windows 没有沙箱/);
+  assert.deepEqual([ui.find('[data-mc^="extm-"]') === null, ui.ops()], [true, ['extensions']]);
+  ui.panel.close();
+});
+
 test('openExtensions shows the named extension at its name or at the setting it lacks, from an open issue and back to it', async () => {
   const ui = await mount({ items: [mine(), notes()] });
   await ui.tap('detail', 0);

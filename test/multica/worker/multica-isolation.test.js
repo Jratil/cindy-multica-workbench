@@ -8,7 +8,8 @@ import net from 'node:net';
 import http from 'node:http';
 import { once } from 'node:events';
 import isolation from '../../../plugin/node/shared/isolation.cjs';
-import { spawn } from 'node:child_process';
+import { system } from '../../../plugin/node/system/index.cjs';
+import { execFileSync, spawn } from 'node:child_process';
 import { alive, compile, inSandbox, listening, temporary, until, windows, withCompiler } from './fixtures/native.js';
 
 const { openGate, profileFile, runProgram } = isolation;
@@ -46,6 +47,26 @@ test('help runs without access to a profile, and oversized output is discarded',
   await assert.rejects(run(['do', 'say', 'x']), { code: 'INVALID_PARAMS' });
   await assert.rejects(run(['do', 'args', '--help'], 3), { code: 'SCHEMA_UNKNOWN' });
   await assert.rejects(runProgram({ executable: 'relative', args: ['--help'] }), { code: 'INVALID_PARAMS' });
+});
+
+test('what the system could not start is told as such', async (t) => {
+  t.mock.method(system, 'start', () => ({ child: { stdout: { on() {} }, stderr: { on() {} } }, ended: Promise.reject(new Error('spawn')), end() {} }));
+  await assert.rejects(isolation.launch('/x', ['--help'], 20000, 100), { code: 'UNSUPPORTED' });
+});
+
+test('on a system without rules of its own nothing is looked for, read or started', () => {
+  // A process of its own, which takes itself for one of Linux.
+  const from = (file) => JSON.stringify(path.resolve(import.meta.dirname, '../../../plugin/node', file));
+  const answers = execFileSync(process.execPath, ['-e', `Object.defineProperty(process, 'platform', { value: 'linux' });
+    const { runProgram } = require(${from('shared/isolation.cjs')}), handle = require(${from('multica/handler.cjs')}).createHandler({ runProgram });
+    const extension = require(${from('multica/extensions/handler.cjs')}).createExtensionHandler(), binary = { directory: '/x', fingerprint: '1'.repeat(64) };
+    (async () => {
+      const said = [];
+      for (const [op, params] of [['locate', {}], ['inspect', { directory: '/x' }], ['probe', binary], ['cliScan', binary], ['project', { directory: '/x' }]]) said.push((await handle('multica/' + op, params)).error);
+      said.push((await extension('extension/files', { directories: [] })).error, await runProgram({ executable: '/x', args: ['--help'] }).catch(({ code }) => code));
+      process.stdout.write(said.join(' '));
+    })();`], { encoding: 'utf8', windowsHide: true });
+  assert.equal(answers, 'UNSUPPORTED UNSUPPORTED UNSUPPORTED UNSUPPORTED BRANCH_UNKNOWN UNSUPPORTED UNSUPPORTED');
 });
 
 test('the per-command tunnel only accepts authenticated CONNECT to the expected authority', async (t) => {

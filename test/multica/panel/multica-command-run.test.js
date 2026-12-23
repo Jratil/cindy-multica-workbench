@@ -97,6 +97,20 @@ test('a command is filled in and run from the bar at its foot, whose line follow
   ui.panel.close();
 });
 
+test('the line is written for the shell of the computer the program is on', async () => {
+  for (const [windows, line] of [[true, "multica issue list --status 'it''s'"], [undefined, "multica issue list --status 'it'\\''s'"]]) {
+    const ui = await mount({ state: { enabled: true, active: 'a', connections: [{ ...connection, ...(windows && { windows }) }], bindings: [] } });
+    await ui.open('issue');
+    await ui.choose('issue list');
+    ui.type('status', "it's");
+    assert.deepEqual([ui.line(), ui.find('.cli-foot [data-mc="cli-copy"]').dataset.copy], [line, line], 'as it is typed');
+    await ui.choose('issue list');
+    ui.panel.render();
+    assert.equal(ui.line(), line, 'and as it is drawn');
+    ui.panel.close();
+  }
+});
+
 test('what was typed survives folding and unfolding, and runs from inside the fold too', async () => {
   const ui = await mount();
   await ui.open('issue');
@@ -235,6 +249,9 @@ test('a command that fails, and a request that does, say so and leave the form a
   await ui.tap('[data-mc="cli-run"]');
   assert.match(ui.root.textContent, /等待超时，请稍后再试。/);
   assert.deepEqual([ui.find('[data-flag="status"]').value, ui.at().dataset.mc], ['odd', 'cli-run']);
+  ui.routes.cliRun = { ok: false, error: 'LINE_TOO_LONG' };
+  await ui.tap('[data-mc="cli-run"]');
+  assert.match(ui.root.textContent, /内容太长，这台 Windows 电脑一次传不过去/);
   // The service may judge a command more strictly than its help.
   ui.routes.cliRun = (p) => (p.confirmed ? { ok: true, code: 0, stdout: 'done', stderr: '', ms: 5 } : { ok: false, error: 'CONFIRM_REQUIRED' });
   await ui.tap('[data-mc="cli-run"]');

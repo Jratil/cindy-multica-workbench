@@ -5444,11 +5444,11 @@ export class MulticaPanel {
     return this.cli?.scan?.nodes.find(n => n.path === path) || null;
   }
 
-  // The request, the line and readiness of the selected command, from the same values.
+  // The request and readiness of the selected command, from the same values as its line.
   cliInput() {
     const v = this.cli?.view, node = this.cliNode(v?.selected), help = node && v.help[node.path];
     if (!node || !v.run || v.run.path !== node.path || !help || help.ok === false || help.pending) return null;
-    return cliRunInput(node, help, v.run.values, this.active?.windows);
+    return cliRunInput(node, help, v.run.values);
   }
 
   // Reads the help of the command on show unless it was read, and again when somebody left while it was being read.

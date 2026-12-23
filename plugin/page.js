@@ -11471,7 +11471,7 @@ return this.cli?.scan?.nodes.find(n => n.path === path) || null;
 cliInput(){
 const v = this.cli?.view,node = this.cliNode(v?.selected),help = node && v.help[node.path];
 if(!node || !v.run || v.run.path !== node.path || !help || help.ok === false || help.pending) return null;
-return cliRunInput(node,help,v.run.values,this.active?.windows);
+return cliRunInput(node,help,v.run.values);
 }
 showHelp(then){
 const {tab,selected,help} = this.cli.view;

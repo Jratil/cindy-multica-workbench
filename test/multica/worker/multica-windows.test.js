@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { limits, systemOf } from '../../../plugin/node/system/index.cjs';
@@ -16,6 +17,12 @@ import { alive, compile, image, onWindows, temporary, until, windowsProgram } fr
 const { create, lineLength, checkFolder, checkFormat, same, shown, gitPath, gitFolder, gitName, folders } = windowsModule;
 const refuses = (fn, ...values) => values.filter(value => { try { fn(value); return true; } catch { return false; } });
 const env = { SystemRoot: 'C:\\Windows', USERPROFILE: 'C:\\Users\\Lin', LOCALAPPDATA: 'C:\\Users\\Lin\\AppData\\Local', PATH: 'C:\\Windows\\System32' };
+
+test('both systems have the same names, and only one of them can shut in the program of an extension', () => {
+  const [mac, { create: _, lineLength: __, ...windows }] = ['darwin', 'win32'].map(systemOf);
+  assert.deepEqual(Object.keys(windows).sort(), Object.keys(mac).sort());
+  assert.deepEqual([!!mac.box, windows.box, systemOf('linux')], [true, null, null]);
+});
 
 test('only the plain name of a folder on a drive is looked into', () => {
   const good = ['C:\\', 'C:\\Users\\Lin\\.multica\\bin', 'd:\\Tools (x64)\\multica 2', 'C:\\Users\\林橙\\程序', 'C:\\console', 'C:\\a.b\\nullable', 'C:\\com10', 'C:\\~1'];
@@ -39,6 +46,12 @@ test('two spellings of one place are the same, and the home folder is written as
   assert.deepEqual(folders('C:\\Users\\Lin'), [['multica', 'C:\\Users\\Lin\\.multica\\bin'], ['user', 'C:\\Users\\Lin\\.local\\bin']]);
 });
 
+test('the home folder is the one the disk has, not a short name or a link that leads there', async () => {
+  const home = (real) => create({ env, fs: { realpath: async (at) => real(at) } }).home();
+  assert.equal(await home((at) => at === os.homedir() && 'C:\\Users\\Lin Cheng'), 'C:\\Users\\Lin Cheng');
+  assert.equal(await home(() => { throw new Error('gone'); }), os.homedir());
+});
+
 test('Git gets and gives paths with slashes, and no part of a branch may be a device', () => {
   assert.equal(gitPath('C:\\Users\\Lin\\my project'), 'C:/Users/Lin/my project');
   assert.equal(gitFolder('C:/Users/Lin/my project'), 'C:\\Users\\Lin\\my project');
@@ -49,10 +62,10 @@ test('Git gets and gives paths with slashes, and no part of a branch may be a de
 
 test('a program is a 64-bit one for the console, by its header', async (t) => {
   const folder = await temporary(t), file = path.join(folder, 'program');
-  const passes = async (bytes) => {
+  const passes = async (bytes, size = bytes.length) => {
     await fs.writeFile(file, bytes);
     const handle = await fs.open(file, 'r');
-    try { return await checkFormat(handle, bytes.length).then(() => true, () => false); } finally { await handle.close(); }
+    try { return await checkFormat(handle, size).then(() => true, () => false); } finally { await handle.close(); }
   };
   const pe = (...changes) => {
     const bytes = image({ system: 'win32' });
@@ -70,6 +83,7 @@ test('a program is a 64-bit one for the console, by its header', async (t) => {
     'a script': Buffer.from('@echo off\r\n' + ' '.repeat(600)), 'header outside': pe([60, 0xffff], [62, 0xffff]), 'a program for macOS': image({ system: 'darwin' }),
   };
   for (const [name, bytes] of Object.entries(odd)) assert.equal(await passes(bytes), false, name);
+  assert.equal(await passes(pe(), 200), false, 'what came after it was measured does not count');
 });
 
 // Files that are only told of. `real` says where a path leads.
@@ -100,7 +114,9 @@ test('what is opened is the file that was looked at', async () => {
   const opened = now => create({ env, fs: { lstat: async () => stat(), open: async () => ({ stat: async () => stat(now), close: async () => { closed++; } }) } }).open('C:\\x').then(() => true, () => false);
   assert.deepEqual([await opened(), closed], [true, 0]);
   assert.deepEqual([await opened({ ino: 9n }), await opened({ dev: 9n }), closed], [false, false, 2]);
-  assert.equal(await create({ env, fs: { lstat: async () => stat({ isFile: () => false }), open: () => assert.fail('a link is not opened') } }).open('C:\\x').then(() => true, () => false), false);
+  let asked = 0;
+  await assert.rejects(create({ env, fs: { lstat: async () => stat({ isFile: () => false }), open: async () => { asked++; } } }).open('C:\\x'));
+  assert.equal(asked, 0, 'a link is not opened');
 });
 
 test('help may take longer where every start of a program is scanned, and all of it still fits into one request', () => {
@@ -172,11 +188,16 @@ test('a program that is over is not waited for longer than something it started 
   t.mock.timers.tick(100);
   await turn();
   assert.deepEqual([result, child.stdout.destroyed, child.stderr.destroyed], [{ code: 3, signal: null }, true, true]);
-  // The usual end needs no waiting.
-  const other = system.start({ executable: 'C:\\x.exe', args: [] });
+  // The usual end needs no waiting, and one with nothing more to say no more than that second.
+  const other = system.start({ executable: 'C:\\x.exe', args: [] }), silent = system.start({ executable: 'C:\\x.exe', args: [] });
   calls[1].child.finish(0);
   calls[1].child.emit('close', 0, null);
   assert.deepEqual(await other.ended, { code: 0, signal: null });
+  silent.ended.then(value => { result = value; });
+  calls[2].child.finish(4);
+  t.mock.timers.tick(1000);
+  await turn();
+  assert.deepEqual(result, { code: 4, signal: null });
 });
 
 test('ending a program ends what it started, by the tool of Windows and by its number', async (t) => {
@@ -248,7 +269,9 @@ test('Git is looked for where it is installed, then on the search path, and only
   assert.equal(await find(layout(version), {}, { [scoop + '\\cmd\\git.exe']: version + '\\cmd\\git.exe' }), version + '\\cmd\\git.exe');
   // A file that only passes the call on to a Git somewhere else, one on the network and a folder of that name.
   assert.equal(await find({ 'D:\\shims\\cmd\\git.exe': stat() }, { PATH: 'D:\\shims\\cmd' }), 'GIT_MISSING');
-  assert.equal(await find(layout('\\\\server\\Git'), { PATH }), 'GIT_MISSING');
+  const share = '\\\\server\\Git';
+  assert.equal(await find(layout(share), { PATH }), 'GIT_MISSING');
+  assert.equal(await find(layout(share), {}, { [own + '\\cmd\\git.exe']: share + '\\cmd\\git.exe' }), 'GIT_MISSING', 'nor behind a drive or a link');
   assert.equal(await find({ ...layout(everybody), [everybody + '\\cmd\\git.exe']: stat({ isFile: () => false }) }), 'GIT_MISSING');
 });
 
@@ -271,7 +294,9 @@ test('the settings that decide whether a folder looks changed are the owner\'s o
     ['local', 'core.symlinks', 'true'], ['local', 'core.eol', 'lf; rm -rf'], ['global', 'safe.directory', 'C:/Users/Lin/project'], ['global', 'safe.directory', 'C:/somewhere/else'],
     ['local', 'safe.directory', '*'], ['system', 'safe.directory', 'D:/work/*']]);
   assert.deepEqual(given, ['-c', 'core.autocrlf=input', '-c', 'core.symlinks=true', '-c', 'core.longpaths=true', '-c', 'safe.directory=C:/Users/Lin/project', '-c', 'safe.directory=D:/work/*']);
-  const [{ args, options }] = calls;
+  const [{ args, options }] = calls, asked = name => new RegExp(args.at(-1)).test(name);
+  assert.deepEqual(['core.autocrlf', 'core.eol', 'core.longpaths', 'core.symlinks', 'core.fscache', 'safe.directory'].filter(name => !asked(name)), []);
+  assert.deepEqual(['core.editor', 'core.fsmonitor', 'core.hookspath', 'core.sshcommand', 'core.eolx', 'filter.lfs.clean', 'alias.status', 'include.path'].filter(asked), []);
   assert.deepEqual([args.slice(0, 4), options.env.USERPROFILE, options.env.GIT_CONFIG_NOSYSTEM, options.windowsHide], [['config', '--null', '--show-scope', '--get-regexp'], 'C:\\Users\\Lin', undefined, true]);
   assert.deepEqual((await settings([['global', 'safe.directory', '*'], ['global', 'safe.directory', '']])).given, [], 'an empty one takes back those before it');
   assert.deepEqual((await settings([], { code: 1 })).given, [], 'none is set');
