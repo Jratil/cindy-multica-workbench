@@ -1,0 +1,13 @@
+{
+  "name": "cindy-multica-workbench",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Multica Workbench for Cindy (Multica 工作台): your Multica board in Cindy, through the multica CLI on your computer.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/**/*.test.js\"",
+    "preview": "node dev/preview.mjs"
+  },
+  "license": "MIT"
+}

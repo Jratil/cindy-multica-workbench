@@ -1,0 +1,26 @@
+/* A non-scrolling sibling of the updating content. Only an actual notice intercepts clicks. */
+.co-notices {
+  position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 8px; padding: 12px;
+  box-sizing: border-box; pointer-events: none; overflow: hidden;
+}
+.co-notices-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.co-notice {
+  --notice-ink: var(--mc-green);
+  display: flex; align-items: center; gap: 9px; min-height: 0; width: min(100%, 352px);
+  box-sizing: border-box; padding: 9px 9px 9px 14px; border: 1px solid var(--co-line);
+  background: var(--co-paper); color: var(--co-text); border-radius: 12px;
+  box-shadow: 0 3px 14px #17251a12, 0 1px 3px #17251a09;
+  font: 500 13px/20px var(--co-font); pointer-events: auto;
+}
+.co-notice[data-kind=info] { --notice-ink: var(--co-run); }
+.co-notice[inert], .co-notice[inert] * { pointer-events: none; }
+.co-notice-icon {
+  flex: none; display: grid; place-items: center; width: 23px; height: 23px; border-radius: 50%;
+  color: var(--notice-ink); background: color-mix(in srgb,currentColor 12%,transparent); font-weight: 700;
+}
+.co-notice-title { flex: 1; min-width: 0; overflow-wrap: anywhere; max-height: 40px; overflow: auto; }
+.co-notice-count { color: var(--co-text-2); font-variant-numeric: tabular-nums; }
+.co-notice-close { flex: none; width: 30px; height: 30px; font-size: 18px; border-radius: 8px; color: var(--co-text-2); }
+.co-notice-close:hover { color: var(--co-text); background: var(--co-hover); }
+.co-notice-close:focus-visible { outline: 2px solid var(--co-focus); outline-offset: 1px; }

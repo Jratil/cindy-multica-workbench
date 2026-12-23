@@ -1,0 +1,327 @@
+/* The pages of the areas (page.js, draw.js): agents, squads, automations and what is added. They stand in the columns of
+   the issue page (.mc-split, .mc-detail, .mc-side) and use its tokens, chips, menus and forms. Below 720px list and record
+   share one column. */
+.ar { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+.ar-blue { --ar-tone: var(--mc-st-blue); }
+.ar-green { --ar-tone: var(--mc-done); }
+.ar-red { --ar-tone: var(--co-error); }
+.ar-off { --ar-tone: var(--co-text-3); }
+.ar-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ar-tone, var(--co-text-3)); }
+/* A list that is there at once never shows that it was waited for. */
+.ar-wait { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 2px; font-size: 12px; color: var(--co-text-3); animation: ar-late 1ms linear 160ms both; }
+.ar-wait .co-wait-ring { --wait-size: 14px; --wait-stroke: 2px; }
+@keyframes ar-late { from { visibility: hidden; } to { visibility: visible; } }
+.ar-blank { display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: var(--co-chip); }
+.ar-none, .ar-note { margin: 0; padding: 6px 2px; font-size: 12.5px; color: var(--co-text-3); }
+.ar-note { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--mc-amber); }
+.ar-failed { margin-bottom: 12px; }
+/* Stands over the last rows that are drawn: once it comes into sight, the next ones are. */
+.ar-near { display: block; height: 700px; margin-top: -700px; pointer-events: none; visibility: hidden; }
+
+/* The list. */
+.ar-list { position: relative; margin: 0; padding: 1px 6px 10px; list-style: none; }
+.ar .mc-listfoot > div { display: contents; }
+.ar-stale { color: var(--mc-amber); }
+.ar .mc-list-head:has(> div:empty) { padding: 6px 0 0; }
+.ar .mc-list-head > div { display: grid; gap: 8px; }
+.ar .mc-group-h { width: 100%; padding: 8px 8px 4px; }
+.ar-list .ar-wait, .ar-list .ar-none { padding: 8px 10px; }
+.ar-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 9px; text-align: left; }
+.ar-row:hover { background: var(--co-hover); }
+.ar-row[aria-current="true"], .ar-row[aria-current="true"]:hover { background: var(--co-paper); box-shadow: 0 0 0 1px color-mix(in srgb, var(--co-text) 13%, transparent), 0 1px 2px rgba(0, 0, 0, .06); }
+.ar-row:focus-visible { outline-offset: -2px; }
+.ar-t { display: grid; min-width: 0; grid-column: 2; }
+.ar-t > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ar-t b { font-weight: 550; }
+.ar-t small { font-size: 11.5px; color: var(--co-text-3); }
+.ar-row em { font: 500 11.5px var(--co-font); font-variant-numeric: tabular-nums; color: var(--co-text-3); }
+.ar-tab, .ar-tab > .mc-icon { color: var(--co-text-2); }
+:is(.ar-tab, [aria-level] > .ar-row) b { font-weight: 400; }
+.ar-tab[aria-current="true"], .ar-tab[aria-current="true"] > .mc-icon { color: var(--co-text); }
+:is(.ar-tab, [aria-level] > .ar-row)[aria-current="true"] b { font-weight: 600; }
+.ar-face { position: relative; display: inline-flex; }
+.ar-face .ar-dot { position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; border: 2px solid var(--co-paper); background: linear-gradient(var(--ar-tone), var(--ar-tone)) var(--co-paper); }
+.mc-master .ar-face .ar-dot { border-color: var(--mc-side); }
+.ar .mc-av-bot.mc-av-lg svg { width: 18px; height: 18px; }
+.ar .ar-small { width: 16px; height: 16px; font-size: 9px; }
+.ar .mc-av-bot.ar-small { border-radius: 5px; }
+.ar .mc-av-bot.ar-small svg { width: 10px; height: 10px; }
+.ar-tile { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--co-chip); color: var(--ar-tone, var(--co-text-2)); }
+
+/* A tree: a row below the one it is in stands further right, and one that holds others has an arrow. Its ⋯ stands beside it. */
+.ar-list li { position: relative; }
+.ar-list li > .ar-dots { position: absolute; top: 14px; right: 6px; }
+.ar-list li > .mc-confirm { margin: 2px 4px 6px; }
+.ar-list li:has(> .ar-dots) > .ar-row { padding-right: 34px; }
+.ar-list [aria-level] > .ar-dots { top: 4px; }
+.ar-list [aria-level] > .ar-row { gap: 7px; padding: 6px 10px 6px calc(4px + (var(--ar-level) - 1) * 15px); }
+.ar-nest { display: flex; align-items: center; justify-content: flex-end; gap: 5px; min-width: 35px; color: var(--co-text-2); }
+.ar-nest > .mc-icon:first-child:not(:last-child) { width: 10px; height: 10px; color: var(--co-text-3); }
+
+/* The record: its name with what can be done, chips, then sections and values. */
+.ar-head { flex: none; padding: 16px 20px 14px; border-bottom: 1px solid var(--co-line); }
+.ar-alone .ar-head, .ar-alone .mc-side { display: none; }
+.ar-hl { display: flex; align-items: center; gap: 11px; min-height: 30px; }
+.ar-hl .mc-title { min-width: 0; }
+.ar-hl .mc-new { flex: none; }
+.ar .mc-statebar { gap: 7px; margin-top: 10px; }
+.ar .mc-pill { padding: 0 10px; font-weight: 550; }
+.ar .mc-pill > .mc-icon { width: 14px; height: 14px; margin: 0; color: inherit; }
+.ar button.mc-pill > .mc-icon:last-child { width: 10px; height: 10px; opacity: .5; }
+.mc-pill.ar-blue, .mc-pill.ar-green, .mc-pill.ar-red { background: color-mix(in srgb, var(--ar-tone) 13%, transparent); color: color-mix(in srgb, var(--ar-tone) 82%, var(--co-text)); }
+.ar .mc-lock, .ar-head .mc-confirm { margin-top: 10px; }
+.ar-main { padding: 16px 20px; }
+.ar-main > div { min-width: 0; }
+.ar-alone .ar-main { display: grid; }
+/* A flat page: rows without a page of their own stand below its name, the small texts right behind theirs. */
+.ar .mc-side:empty { display: none; }
+.ar-flat .ar-head { border-bottom: 0; padding-bottom: 10px; }
+.ar-flat .ar-main { padding-top: 0; }
+.ar-flat .ar-main .mc-group-h { padding: 14px 8px 4px 2px; }
+.ar-flat .ar-line { gap: 12px; min-height: 46px; }
+.ar-flat .ar-line > .ar-text { flex: 0 1 auto; font-weight: 550; }
+.ar-flat .ar-line::after { content: ''; flex: 1 1 0; order: 1; }
+.ar-flat .ar-line > :is(.ar-tag, .mc-btn, .ar-sw, .mc-ibtn, [role="img"]) { order: 2; opacity: 1; }
+.ar-parts { display: none; }
+.ar-sec { margin-bottom: 22px; }
+.ar-sec h4 { display: flex; align-items: baseline; gap: 6px; min-height: 20px; margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.ar-sum .mc-propsum { width: calc(100% - 40px); margin: 14px 20px 0; }
+.ar-sec h4 i { font: 500 11.5px var(--co-font); color: var(--co-text-3); }
+.ar-sec h4 > span { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.ar-sec h4 > :is(span, .help-q) { align-self: center; }
+.ar .mc-link + .mc-link { margin-left: 2px; }
+.ar-sec .mc-markdown { font-size: 13px; line-height: 1.75; }
+/* What goes into the hidden part of a long text opens it (page.js), so it has to be able to scroll. */
+.ar-shut { max-height: 260px; overflow: hidden; mask-image: linear-gradient(#000 calc(100% - 64px), transparent); }
+.ar-long > .mc-link { margin-top: 4px; }
+.ar-all { margin: 8px 0 0; }
+.ar-line { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 2px; border-top: 1px solid var(--co-line); }
+.ar-sec :is(h4, .mc-group-h) + .ar-line { border-top: 0; }
+.ar-text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+button.ar-text:hover { color: var(--mc-st-blue); }
+.ar-line code { margin-right: 7px; font: 11.5px/1.5 var(--mc-mono); color: var(--co-text-3); }
+.ar-line small { flex: none; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--co-text-3); }
+.ar-line .mc-btn { flex: none; }
+.ar-tag { flex: none; padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--mc-violet) 12%, transparent); color: color-mix(in srgb, var(--mc-violet) 85%, var(--co-text)); font-size: 11.5px; font-weight: 500; }
+.ar-why { margin: -5px 2px 8px 26px; font-size: 12px; line-height: 1.5; color: var(--co-text-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ar-badly { color: color-mix(in srgb, var(--co-error) 85%, var(--co-text)); }
+/* A question stands closer to the line or the card it is about than to the next one. */
+:is(.ar-line, .ar-card) ~ .mc-confirm { margin: 3px 0 9px; }
+.ar-below { margin: 0 2px 10px 29px; padding: 8px 12px; border-radius: 9px; background: var(--mc-quiet); }
+.mc-desc-editing .ar-below { margin: 0; }
+.ar-dots { flex: none; opacity: 0; }
+:is(.ar-line, .ar-card, .ar-list li):hover .ar-dots, .ar-dots:is(:focus-visible, [aria-expanded="true"]) { opacity: 1; }
+.ar-strip { display: flex; gap: 3px; }
+.ar-strip i { width: 7px; height: 16px; border-radius: 2px; background: color-mix(in srgb, var(--ar-tone) 70%, transparent); }
+.ar-strip i.ar-off { background: var(--co-line); }
+.ar-strip i.ar-red { background: var(--co-error); }
+.ar-sec > .mc-group-h { padding-left: 2px; }
+.ar-others { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 4px 14px; margin: 0; padding: 4px 8px; font-size: 12.5px; }
+.ar-others dt { color: var(--co-text-3); overflow-wrap: anywhere; }
+.ar-others dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+
+/* The values beside it. */
+.ar-side { padding: 14px 16px; }
+.ar-fact { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0 10px; margin-bottom: 7px; line-height: 1.55; }
+.ar-k { padding-top: 4px; white-space: nowrap; color: var(--co-text-3); }
+.ar-k .help-q { margin-left: 4px; vertical-align: 1px; }
+.ar-v { min-width: 0; }
+.ar-v .mc-pv { flex-wrap: nowrap; }
+.ar-v .mc-pv > span { min-width: 0; overflow-wrap: anywhere; }
+.ar-v > .ar-blank { margin: 10px 0; }
+.ar-value { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 28px; }
+.ar-value p { width: 100%; margin: 4px 0 0; }
+.ar-value p b { font-size: 15px; font-weight: 650; }
+.ar-value > .ar-card, .ar-value > .mc-confirm { width: 100%; }
+.ar-rule { height: 1px; margin: 9px 0 12px; background: var(--co-line); }
+.ar-bars { display: block; width: 100%; height: 28px; margin-top: 2px; fill: color-mix(in srgb, var(--mc-st-blue) 55%, transparent); }
+.ar-bars .ar-red { fill: var(--co-error); }
+.ar-value > * { max-width: 100%; }
+.ar-value > .mc-label { display: block; line-height: 19px; overflow: hidden; text-overflow: ellipsis; }
+.ar-who { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.ar-who bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mc-label.ar-off { opacity: .55; text-decoration: line-through; }
+.ar-card { position: relative; display: flex; align-items: flex-start; gap: 6px; padding: 7px 9px; border: 1px solid var(--co-line); border-radius: 9px; line-height: 1.5; }
+.ar-card .ar-text { display: grid; white-space: normal; }
+.ar-card b { font-weight: 550; }
+.ar-card.ar-off b { color: var(--co-text-2); }
+.ar-card small { font-size: 11.5px; color: var(--co-text-3); overflow-wrap: anywhere; }
+.ar-card .ar-dots { position: absolute; right: 7px; bottom: 5px; background: var(--co-paper); }
+.ar-sw { position: relative; flex: none; width: 28px; height: 16px; margin-top: 1px; border-radius: 8px; background: color-mix(in srgb, var(--co-text) 22%, transparent); transition: background var(--co-fast) var(--co-ease); }
+.ar-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform var(--co-fast) var(--co-ease); }
+.ar-sw:is([aria-checked="true"], [data-on="true"]) { background: var(--co-done); }
+.ar-sw:is([aria-checked="true"], [data-on="true"])::after { transform: translateX(12px); }
+span.ar-sw { opacity: .6; }
+.mc-still .ar-sw, .mc-still .ar-sw::after { transition: none; }
+
+/* Forms: over the page, or at the value that is changed. */
+.ar .mc-cover { grid-template-rows: minmax(0, 1fr); }
+.ar .mc-create { max-height: 100%; }
+.ar-fields { display: grid; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px 16px; padding: 8px 18px 16px; overflow: auto; overscroll-behavior: contain; }
+.ar-fields > :is(.ar-whole, .ar-wide, .mc-note) { grid-column: 1 / -1; }
+.ar .mc-create > .mc-confirm { margin: 0 14px 10px; }
+.mc-field > span:first-child { display: flex; align-items: center; gap: 4px; }
+.mc-field > :is(.ar-sw, .mc-mini) { justify-self: start; }
+.mc-field .mc-mini button { padding: 4px 12px; font-size: 12.5px; }
+.mc-field small { font-weight: 400; }
+.ar-must { color: var(--co-error); }
+.ar-pick { justify-content: space-between; width: 100%; height: 35px; border: 1px solid var(--mc-stroke); border-radius: 9px; background: var(--co-paper); font-weight: 400; }
+.ar .ar-value .ar-pick { width: auto; height: 26px; border-radius: 7px; }
+.ar-cron { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ar-cron input { color-scheme: light dark; }
+.ar-said { min-height: 18px; font-size: 12px; color: var(--co-text-2); }
+.ar-seen { display: flex; flex-wrap: wrap; gap: 5px; font-weight: 400; }
+.ar-wide { justify-self: start; }
+.ar-spare { display: contents; }
+.mc-pop .mc-propform:has(.ar-cron) { width: 280px; }
+.ar-help { max-width: 260px; padding: 9px 12px; font-size: 12.5px; line-height: 1.6; white-space: normal; }
+
+/* The inbox: the time at the end of a row; one that was read steps back. */
+.ar-of-inbox .ar-line > small:last-of-type { order: 2; }
+.ar-of-inbox .ar-line:not(:has(> .sr-only)) > .ar-text { font-weight: 400; color: var(--co-text-2); }
+.ar-of-inbox :is(.ar-why, .ar-below) { margin-left: 42px; }
+/* The docs: the answers in a discussion with who gave them, and room to write. */
+.dc-said { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--co-line); }
+.dc-said > p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.dc-said .ar-who { font-weight: 550; }
+.dc-said small { font-size: 12px; color: var(--co-text-3); }
+.ar-of-docs [data-at="text"] .mc-desc-input { height: 56vh; }
+/* Projects: the emoji, and the bar of how far one is. The description opens the page without a heading, and what the agents
+   work in stands in plain lines. */
+.ar-emoji { font-size: 17px; line-height: 1; }
+.ar-violet { --ar-tone: var(--mc-violet); }
+.ar-stack { display: flex; gap: 3px; height: 8px; }
+.ar-stack i { min-width: 5px; border-radius: 4px; background: var(--ar-tone, var(--co-line)); }
+.ar-row .ar-stack { display: inline-flex; gap: 0; width: 92px; height: 5px; margin-right: 7px; border-radius: 3px; background: var(--co-line); vertical-align: 2px; }
+.ar-of-projects [data-at="about"] { margin-bottom: 12px; }
+.ar-of-projects [data-at="about"] h4 { float: right; gap: 0; min-height: 0; margin: 2px 0 0; font-size: 0; }
+.ar-of-projects [data-at="about"] h4 .mc-link { margin-left: 14px; font-size: 12px; }
+.ar-of-projects .ar-fact .ar-card { align-items: center; padding: 0; border: 0; }
+.ar-of-projects .ar-fact .ar-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.ar-of-projects .ar-fact b { font-weight: 400; }
+.ar-of-projects .ar-fact .ar-dots { right: 0; bottom: -2px; }
+
+/* The parts of an issue (issue.js) at the end of its side column, with headings like the others there. Until the first answer
+   only the ring turns, in the line of the heading. */
+.ar-part { display: block; }
+.ar-part[data-ar$="-form"] { display: contents; }
+.ar-part .ar-sec { position: relative; margin: 14px 0 0; }
+.ar-part h4 { margin-bottom: 0; font-size: 11.5px; font-weight: 600; color: var(--co-text-3); }
+.ar-part .ar-wait { position: absolute; top: -8px; right: 34px; font-size: 0; }
+.ar-part .ar-card { margin-top: 7px; }
+.ar-part .ar-card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.ar-part .ar-why { margin: 4px 2px 0; }
+.ar-part .ar-below { margin: 4px 0 0; font-size: 12.5px; line-height: 1.6; }
+.ar-part .ar-below p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.ar-part .ar-below small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--co-text-3); }
+.ar-part .mc-group-h { margin-top: 4px; padding: 4px 0; font-weight: 500; }
+.ar-part .ar-line { min-height: 30px; }
+/* In a narrow window the ⋯ of a card is always there: the last line ends before it. */
+@container mc (width < 720px) { .ar-part .ar-card small:last-child { margin-right: 26px; } }
+
+/* The workspace. Of a name and what stands behind it the last text gives way first. Oneself is marked beside the name. What
+   a custom property offers stands below it. */
+.ar-of-workspace .ar-line > small:last-of-type:not(:first-of-type) { flex: 0 1000 auto; max-width: none; }
+.ar-of-people.ar-flat .ar-main > div > div > .ar-line > .ar-tag { order: 0; }
+@container mc (width < 720px) { .ar-of-basics .ar-head { padding-left: 14px; } }
+.ar-of-properties .ar-below { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 2px 13px; padding: 0; background: none; }
+/* A color as a dot, a choice of colors, and the options in the form of a custom property, each with its own. */
+.ar-tint { flex: none; display: block; color: var(--co-text-3); }
+.ar-tints { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ar-tints > * { flex: none; width: 20px; height: 20px; border-radius: 50%; }
+.ar-tints button { display: grid; place-items: center; }
+.ar-tints button:hover .ar-tint { transform: scale(1.12); }
+.ar-tints [aria-pressed="true"], .ar-tints .is-own { box-shadow: 0 0 0 2px var(--co-text); }
+@media (forced-colors: active) { .ar-tints [aria-pressed="true"], .ar-tints .is-own { outline: 2px solid ButtonText; } }
+/* Any other color: all of them at once until one was taken. */
+.ar-tints input { appearance: none; padding: 2px; border: 0; background: conic-gradient(#ef4444, #eab308, #22c55e, #14b8a6, #3b82f6, #a855f7, #ef4444) content-box; cursor: pointer; }
+.ar-tints input::-webkit-color-swatch-wrapper { padding: 0; }
+.ar-tints input::-webkit-color-swatch { border: 0; border-radius: 50%; opacity: 0; }
+.ar-tints .is-own::-webkit-color-swatch { opacity: 1; }
+.mc-pop .mc-propform:has(.ar-tints) { width: 284px; }
+.ar-opts { display: grid; gap: 4px; justify-items: start; font-weight: 400; }
+.ar-opt { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; }
+.ar-opt-tint { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; }
+.ar-opt-tint:is(:hover, [aria-expanded="true"]) { background: var(--co-hover); }
+.ar-opt-name { flex: 1 1 auto; min-width: 0; padding: 0 11px; }
+.ar-opt .mc-control { min-height: 32px; padding: 5px 10px; }
+.ar-opts > .ar-tints { margin: 0 0 6px 34px; }
+
+@media (forced-colors: active) {
+  .ar-sw { border: 1px solid ButtonText; }
+  .ar-sw::after { top: 1px; left: 1px; background: ButtonText; }
+  .ar-dot, .ar-strip i, .ar-stack i { forced-color-adjust: none; }
+}
+@container mc (width >= 720px) {
+  .mc-master .ar-state { display: none; }
+  /* The way back from the archive is a button here, which is all its menu has. */
+  .ar-of-inboxArchived .ar-line > .ar-dots { display: none; }
+}
+@container mc (width < 720px) {
+  .ar-head { padding: 10px 14px 12px 8px; }
+  .ar-hl { gap: 8px; }
+  .ar .mc-statebar { padding-left: 8px; }
+  .ar-head .mc-seg-list { margin: 0 0 10px 6px; }
+  .ar-flat .ar-head { padding-left: 14px; }
+  .ar-flat .ar-head .mc-seg-list { margin-left: 0; }
+  .ar-parts { position: relative; display: inline-grid; margin-left: -8px; }
+  .ar-parts::after { content: ''; position: absolute; inset: 0 0 0 -160px; }
+  .ar-main { padding: 14px; }
+  .ar-sum .mc-propsum { width: calc(100% - 28px); margin: 12px 14px 0; }
+  .ar-dots { opacity: .6; }
+  .ar-row[aria-current="true"]:not(:hover) { background: none; box-shadow: none; }
+  .ar-fields { grid-template-columns: minmax(0, 1fr); padding: 8px 14px 14px; }
+  /* The title needs the room: the key steps back, and what stands in the ⋯ as well. */
+  .ar-of-inbox :is(.ar-text > code, .ar-line > :is([data-key="archive"], [data-key="wake"], [data-key="restore"])) { display: none; }
+}
+
+/* Skills (views/skills.js): the files of one as tabs over its text. One that is no Markdown is written as it is read. */
+.ar-sec h4:has(> .ar-files) { gap: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--co-line); }
+.ar-sec h4 > .ar-files { flex-wrap: wrap; gap: 0 4px; min-width: 0; margin: 0 0 -1px; }
+.ar-sec .ar-files + span { flex: none; align-self: flex-end; padding-bottom: 6px; }
+.ar-files > [aria-pressed] { min-width: 0; padding: 3px 9px 8px; color: var(--co-text-2); font: 12px/1.5 var(--mc-mono); text-align: left; overflow-wrap: anywhere; }
+.ar-files > [aria-pressed]:is(:hover, [aria-pressed="true"]) { color: var(--co-text); }
+.ar-files > [aria-pressed="true"] { box-shadow: inset 0 -2px; }
+.ar-files > :focus-visible { outline-offset: -2px; }
+.ar-files > .mc-pill { margin: 0 0 6px 4px; }
+.ar-sec:has(> h4 > .ar-raw) .mc-desc-input { font: 12px/1.65 var(--mc-mono); }
+.ar-sec:has(> h4 > .ar-raw) .mc-desc-tools > .mc-hint { visibility: hidden; }
+.ar-value code { font: 11.5px/1.5 var(--mc-mono); color: var(--co-text-2); overflow-wrap: anywhere; user-select: text; }
+/* What an address leads to should be read before it is fetched. */
+.mc-pop .mc-propform:has([data-of="url"]) { width: 372px; max-width: calc(100cqw - 24px); }
+
+/* Machines (views/machines.js): a card for each runtime, and what one of them used. */
+.mc-pill.ar-amber { --ar-tone: var(--mc-orange); background: color-mix(in srgb, var(--ar-tone) 13%, transparent); color: color-mix(in srgb, var(--ar-tone) 62%, var(--co-text)); }
+.ar-sec[data-at="runtimes"] .ar-line { position: relative; flex-wrap: wrap; min-height: 44px; margin-bottom: 7px; padding: 6px 36px 6px 12px; border: 1px solid var(--co-line); border-radius: 10px; }
+[data-at="runtimes"] .ar-text { flex: 0 1 auto; font-weight: 600; }
+[data-at="runtimes"] .ar-tag { background: none; color: var(--co-text-3); font-weight: 400; }
+[data-at="runtimes"] :is(.ar-text, .ar-tag) + :not(.ar-tag) { margin-left: auto; }
+[data-at="runtimes"] .ar-dots { position: absolute; right: 6px; }
+.ar-sec h4 > .mc-pill { height: 24px; margin: -4px 0; font-size: 12px; }
+.ar-use { display: flex; flex-wrap: wrap; gap: 6px 34px; margin: 6px 0 12px; font-size: 12px; color: var(--co-text-3); }
+.ar-use span { display: grid; align-content: start; }
+.ar-use b { font-size: 20px; line-height: 1.4; font-weight: 650; color: var(--co-text); }
+.ar-dim { opacity: .45; }
+[data-at="usage"] > .ar-wait { align-items: flex-start; min-height: 178px; }
+[data-at="activity"] > .ar-wait { align-items: flex-start; min-height: 113px; }
+
+/* A table whose rows stand side by side as columns, each with its number over it and a word below. The rest of it is only heard. */
+.ar-cols :is(table, tbody, tr, td, th) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ar-cols tbody { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.ar-cols tr { position: relative; grid-template-rows: 92px 20px; }
+.ar-cols :is(td, th, small) { justify-items: center; align-content: end; padding: 0 1.5px; font: 11px/18px var(--co-font); font-variant-numeric: tabular-nums; color: var(--co-text-3); white-space: nowrap; }
+.ar-cols td { grid-row: 1; border-bottom: 1px solid var(--co-line); }
+.ar-cols :is(thead, th span, td ~ td), .ar-cols tr:not(.ar-top) td span { position: absolute; clip-path: inset(50%); }
+.ar-cols i { width: 100%; max-width: 44px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--mc-st-blue) 60%, transparent); forced-color-adjust: none; }
+.ar-cols:not(.ar-few) tr:first-child th { justify-items: start; }
+.ar-cols:not(.ar-few) tr:last-child th { justify-items: end; }
+.ar-cols tr:hover i { background: var(--mc-st-blue); }
+.ar-cols [data-tip]:hover::after { content: attr(data-tip); position: absolute; z-index: 3; bottom: calc(100% - 14px); left: 50%; padding: 4px 9px; border-radius: 7px; background: var(--co-paper); box-shadow: var(--mc-pop); font-size: 12px;
+  color: var(--co-text); white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
+.ar-cols .ar-start:hover::after { left: 0; transform: none; }
+.ar-cols .ar-end:hover::after { right: 0; left: auto; transform: none; }
+.ar-nums { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ar-nums :is(th, td) { text-align: end; }
+.ar-nums th:first-child { text-align: start; font-weight: 400; }
+.ar-nums tbody tr:last-child th { border: 0; }
+.ar-nums :is(small, i) { display: none; }

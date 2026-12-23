@@ -1,0 +1,87 @@
+/* The overlay and scrollable content share a non-scrolling host. */
+.co-wait-host, .co-wait-trigger {
+  --wait-color: var(--mc-green, #096957);
+  --wait-veil: 68%;
+  --wait-size: 24px;
+  --wait-stroke: 2.5px;
+  --wait-period: 800ms;
+  --wait-enter: 100ms;
+  --wait-leave: 80ms;
+}
+:is(.theme-dark,[data-host-theme="dark"]) .co-wait-host {
+  --wait-color: var(--mc-green, #89e0c6);
+  --wait-veil: 72%;
+}
+.mc-panel.co-wait-host { position: relative; isolation: isolate; }
+[data-wait-area] .mc-empty { visibility: hidden; }
+.co-wait[data-size="screen"] { pointer-events: none; }
+.co-wait-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.co-wait {
+  position: absolute; z-index: 8; display: grid; place-items: center; overflow: hidden;
+  background: color-mix(in srgb, var(--co-paper) var(--wait-veil), transparent);
+  animation: co-wait-in var(--wait-enter) cubic-bezier(.2,.8,.2,1) both;
+}
+.co-wait-box {
+  display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center;
+  max-width: min(340px, calc(100% - 16px)); min-width: min(174px, calc(100% - 16px));
+  padding: 18px 22px 16px; background: var(--co-paper);
+  color: var(--co-text); border: 1px solid var(--co-line); border-radius: 14px;
+  box-shadow: 0 6px 24px #131b2614, 0 1px 4px #131b2608;
+  text-align: center; font-size: 13px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere;
+}
+.co-wait-box p { margin: 0; }
+.co-wait-ring {
+  display: block; flex: none; position: relative; width: var(--wait-size); height: var(--wait-size);
+  border-radius: 50%; color: var(--wait-color);
+  border: var(--wait-stroke) solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.co-wait-ring::before {
+  content: ""; position: absolute; inset: calc(-1 * var(--wait-stroke)); border-radius: inherit;
+  border: var(--wait-stroke) solid transparent; border-top-color: currentColor;
+  animation: co-wait-turn var(--wait-period) linear infinite;
+}
+.co-wait-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.co-wait-actions:empty { display: none; }
+.co-wait-actions button {
+  border-radius: 999px; background: var(--co-paper); color: var(--co-text); padding: 5px 14px;
+  cursor: pointer; min-height: 34px; font: 500 13px/20px var(--co-font);
+  border: 1px solid color-mix(in srgb, var(--co-text) 23%, transparent);
+}
+.co-wait-actions button:hover { background: var(--co-hover); }
+.co-wait-actions button:focus-visible { outline: 2px solid var(--co-focus); outline-offset: 2px; }
+.co-wait[data-slow] .co-wait-actions button:first-child,
+.co-wait[data-failed] .co-wait-actions button:first-child { color: var(--co-cta-fg); background: var(--co-cta); }
+.co-wait[data-failed] { background: transparent; pointer-events: none; animation: none; }
+.co-wait[data-failed] .co-wait-box { pointer-events: auto; }
+.co-wait[data-failed] .co-wait-ring { border: 0; color: var(--co-error); }
+.co-wait[data-failed] .co-wait-ring::before { content: "×"; border: 2px solid currentColor; inset: 0; font: 600 15px/20px var(--co-font); animation: none; }
+.co-wait[data-size="screen"] { --wait-size: 30px; --wait-stroke: 3px; }
+@container mc (width < 800px) {
+  .co-wait[data-size="panel"] { --wait-size: 20px; --wait-stroke: 2px; }
+}
+.co-wait[data-compact] .co-wait-box { flex-flow: row wrap; gap: 8px; padding: 6px 10px; }
+.co-wait[data-tight] .co-wait-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.co-wait[data-tight] .co-wait-box { min-width: 0; max-width: 100%; padding: 2px 6px; gap: 6px; }
+.co-wait[data-tight] .co-wait-actions button { padding: 3px 8px; min-height: 30px; }
+.co-wait[data-tight] .co-wait-ring { --wait-size: 16px; --wait-stroke: 2px; }
+.co-wait[data-tight][data-failed] .co-wait-ring { display:none; }
+.co-wait[data-leaving] { pointer-events: none; animation: co-wait-out var(--wait-leave) linear forwards; }
+.co-wait[data-leaving] .co-wait-ring::before { animation-play-state: paused; }
+.co-wait-trigger { position: relative; }
+.co-wait-trigger[aria-busy="true"] { cursor: progress; }
+.co-wait-trigger[data-spinning] > :not(.co-wait-ring) { visibility: hidden; }
+.co-wait-trigger .co-wait-ring {
+  --wait-size: 14px; --wait-stroke: 2px; color: inherit;
+  position: absolute; inset: 0; margin: auto;
+}
+@keyframes co-wait-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes co-wait-out { from { opacity: var(--wait-current,1); } to { opacity: 0; } }
+@keyframes co-wait-turn { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .co-wait, .co-wait-ring::before { animation: none !important; }
+}
+@media (forced-colors: active) {
+  .co-wait-box, .co-wait-actions button { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .co-wait-ring { border-color: GrayText; forced-color-adjust: none; }
+  .co-wait-ring::before { border-top-color: Highlight; }
+}

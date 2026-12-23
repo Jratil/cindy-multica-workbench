@@ -1,0 +1,96 @@
+/* An extension on the issue page: its part of the side column (section.js). It uses the label and value columns of
+   the properties below it and no boxes; only the question before a command runs is set apart. */
+.mc-x-slot:empty { display: none; }
+.mc-x { display: block; margin: 0 0 10px; padding-bottom: 14px; border-bottom: 1px solid var(--co-line); font-size: 12.5px; }
+.mc-x-top { display: flex; align-items: center; gap: 6px; min-height: 26px; margin-bottom: 2px; color: var(--co-text-3); font-size: 11.5px; }
+.mc-x-top h4 { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--co-text-2); }
+:is(.mc-x, .mc-x-all) time { flex: none; font-size: 11.5px; color: var(--co-text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mc-x-ib { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--co-text-3); }
+.mc-x-ib:hover:not(:disabled), .mc-x-ib[aria-expanded="true"] { background: var(--co-hover); color: var(--co-text); }
+.mc-x-ib:disabled { cursor: default; }
+.mc-x-ib .mc-icon { width: 12px; height: 12px; }
+.mc-x-ib[aria-expanded] { margin-left: -4px; }
+
+/* One card: the same two columns as a property. A loading row is as high as a real one. */
+.mc-x-card { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0 8px; align-items: start; padding: 2px 0; }
+.mc-x-k { padding-top: 4px; color: var(--co-text-3); overflow-wrap: anywhere; }
+.mc-x-v { min-width: 0; }
+.mc-x-row { display: flex; align-items: center; gap: 6px; width: calc(100% + 12px); min-height: 26px; margin: 0 -6px; padding: 0 6px; border-radius: 6px; text-align: left; color: var(--co-text); }
+button.mc-x-row:hover { background: var(--co-hover); }
+.mc-x-row > :is(b, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Without room for both the state is cut before the number: its dot says it as well. */
+.mc-content .mc-x-row b { flex: 0 1000 auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.mc-x-id { flex: 0 1 auto; max-width: 70%; color: var(--co-text-2); }
+/* The title takes what the rest leaves; the time stays at the end with or without one. */
+.mc-x-t { flex: 1 1 0; color: var(--co-text-2); }
+.mc-x-row time { margin-left: auto; }
+.mc-x-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--co-text-3); }
+.mc-x-run { background: var(--co-run); }
+.mc-x-done { background: var(--co-done); }
+.mc-x-bad { background: var(--co-error); }
+.mc-x-wait { background: none; box-shadow: inset 0 0 0 2px var(--co-run); }
+.mc-x-off { color: var(--co-text-3); }
+.mc-x-dot.mc-x-off { background: none; box-shadow: inset 0 0 0 2px var(--co-text-3); }
+.mc-x-v > .mc-x-off { display: flex; align-items: center; min-height: 26px; }
+.mc-x-sub { margin: 0; padding-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.5; color: var(--co-text-3); }
+.mc-x-dotted { padding-left: 14px; }
+.mc-x-more { display: block; margin: 0 0 0 8px; padding: 1px 6px; border-radius: 6px; font-size: 11.5px; color: var(--co-text-3); }
+.mc-x-more:hover:not(:disabled) { background: var(--co-hover); color: var(--co-text); }
+.mc-x-sk { height: 10px; margin: 8px 0; border-radius: 5px; background: var(--co-chip); }
+.mc-x-card:nth-child(3n) .mc-x-sk { width: 82%; }
+.mc-x-card:nth-child(3n + 1) .mc-x-sk { width: 64%; }
+
+/* A value to type, a failure, something the whole program needs. */
+.mc-x-fill { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.mc-x-in { flex: 1 1 auto; width: 100%; min-width: 0; height: 26px; margin: 0; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--co-text) 16%, transparent); border-radius: 7px;
+  background: var(--co-paper); color: var(--co-text); font: 12px var(--co-font); text-overflow: ellipsis; }
+.mc-x-in::placeholder { color: var(--co-text-3); opacity: 1; }
+.mc-x-in:focus { border-color: var(--co-focus); }
+/* The browser's arrow to what was typed on other issues, as quiet as the marks around it. */
+.mc-x-in:is(:hover, :focus)::-webkit-calendar-picker-indicator { opacity: .45; }
+.mc-x .mc-btn { min-height: 26px; }
+.mc-x .mc-btn .mc-icon { width: 12px; height: 12px; }
+.mc-x-fill .mc-btn, .mc-x-unset .mc-btn { flex: none; }
+.mc-x-fill ~ .mc-x-more, .mc-x-err + .mc-x-more { margin-left: -6px; }
+.mc-x-v .mc-field-error { margin: 3px 0; }
+.mc-x-unset { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
+.mc-x-err { margin: 5px 0 1px; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; color: color-mix(in srgb, var(--co-error) 84%, var(--co-text)); }
+.mc-x-hosts { margin: 1px 0 2px; font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; color: var(--co-text-3); user-select: text; }
+.mc-x-hosts + .mc-x-more { margin-left: -6px; }
+.mc-x-note { padding: 2px 0; }
+.mc-x-note > p:not([class]) { margin: 2px 0 0; font-size: 12px; line-height: 1.55; color: var(--co-text-2); overflow-wrap: anywhere; user-select: text; }
+.mc-x code { font: 11.5px/1.55 var(--mc-mono); overflow-wrap: anywhere; }
+.mc-x .mc-x-hosts code { font-size: 11px; color: var(--co-text-2); }
+.mc-x-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mc-x-acts .mc-btn[aria-expanded="true"] { border-color: var(--co-focus); }
+
+/* The question before a command runs, under the button that asks it. */
+.mc-x-ask { display: grid; gap: 8px; margin-top: 7px; padding: 10px; border: 1px solid color-mix(in srgb, var(--co-wait) 45%, transparent); border-radius: 10px;
+  background: color-mix(in srgb, var(--co-wait) 7%, var(--co-paper)); }
+.mc-x-fields, .mc-x-sure { display: grid; gap: 8px; min-width: 0; }
+.mc-x-field { display: grid; gap: 3px; font-size: 11.5px; color: var(--co-text-3); }
+.mc-x-field .mc-x-in { height: 28px; font-size: 12.5px; }
+.mc-x .mc-x-line { color: var(--co-text-2); user-select: text; }
+.mc-x-line span { display: inline-block; max-width: 100%; }
+.mc-x-q { margin: 0; font-size: 12px; font-weight: 500; color: color-mix(in srgb, var(--co-wait) 72%, var(--co-text)); }
+.mc-x-sure .mc-x-acts { justify-content: flex-end; margin-top: 0; }
+.mc-x-sure .mc-x-err { margin: 0; }
+.mc-x-sure .mc-x-sk { width: 100%; margin: 4px 0; }
+
+/* Every row of a card, in the drawer over the main column. */
+.mc-x-all { display: grid; gap: 2px; margin: 0; padding: 0 4px; list-style: none; }
+.mc-x-all .mc-x-row { min-height: 30px; font-variant-numeric: tabular-nums; }
+
+/* Rows that are being asked again step back once the answer is not there at once. */
+@keyframes mc-x-dim { to { opacity: .55; } }
+@keyframes mc-x-turn { to { transform: rotate(360deg); } }
+.mc-x-v[aria-busy="true"] > :is(.mc-x-row, .mc-x-sub), .mc-drawer-body[aria-busy="true"] .mc-x-all { animation: mc-x-dim .15s .12s linear forwards; }
+.mc-x-old { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .mc-panel:not(.mc-still) .mc-x-turn .mc-icon { animation: mc-x-turn .8s .12s linear infinite; }
+}
+.mc-still .mc-x-v > *, .mc-still .mc-x-all { animation-duration: 0s; }
+@media (prefers-reduced-motion: reduce) { .mc-x-v > *, .mc-x-all { animation-duration: 0s; } }
+@media (forced-colors: active) {
+  .mc-x-dot { forced-color-adjust: none; }
+}

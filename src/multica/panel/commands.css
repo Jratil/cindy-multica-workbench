@@ -1,0 +1,269 @@
+/* Command page (src/multica/panel/commands.js). Only --co-* tokens, so light and dark follow the page's theme.
+   The list and the chosen command stand in the columns of the other pages (.mc-split, panel.css): below 720px one of
+   them is on show. */
+.mc-cli {
+  --cli-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --cli-side: color-mix(in srgb, var(--co-bg) 45%, var(--co-paper));
+  --cli-edge: color-mix(in srgb, var(--co-text) 13%, transparent);
+  --cli-ok: color-mix(in srgb, var(--co-done) 78%, var(--co-text));
+  --cli-bad: color-mix(in srgb, var(--co-error) 84%, var(--co-text));
+  --cli-amber: color-mix(in srgb, var(--co-wait) 72%, var(--co-text));
+  --cli-arg: color-mix(in srgb, var(--co-run) 85%, var(--co-text));
+  container: cli / inline-size;
+  flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  background: var(--co-paper); color: var(--co-text); font: 13px/1.5 var(--co-font); overflow-wrap: anywhere;
+}
+.mc-cli code { font-family: var(--cli-mono); }
+.mc-cli h3 { margin: 0; }
+.mc-cli .mc-icon { width: 13px; height: 13px; }
+.mc-cli .co-wait-ring { --wait-size: 13px; --wait-stroke: 2px; color: inherit; }
+
+.cli-head {
+  flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center;
+  padding: 14px 18px 12px;
+}
+.cli-head + :is(.cli-empty, .cli-feat, .cli-blank) { border-top: 1px solid var(--co-line); }
+.cli-icon { grid-row: 1 / span 2; width: 38px; height: 38px; border-radius: 10px; background: var(--co-cta); color: var(--co-cta-fg); display: grid; place-items: center; }
+.mc-cli .cli-icon .mc-icon { width: 20px; height: 20px; stroke-width: 1.6; }
+.cli-name { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
+.cli-name b { font-size: 16px; font-weight: 650; }
+.cli-name span, .cli-k { font-size: 12px; color: var(--co-text-3); }
+.cli-facts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--co-text-2); min-width: 0; }
+.cli-facts > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.cli-facts code { font-size: 11.5px; color: var(--co-text); }
+.cli-ibtn { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--co-text-3); }
+.cli-ibtn:hover { background: var(--co-hover); color: var(--co-text); }
+.cli-act { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 12px; font-size: 12px; color: var(--co-text-2); }
+.cli-act b { font-weight: 600; }
+
+.cli-alert { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 10px 18px 0; padding: 7px 10px; border-radius: 9px; font-size: 12px;
+  color: var(--cli-amber); background: color-mix(in srgb, var(--co-wait) 10%, var(--co-paper)); }
+.cli-alert .mc-btn { margin-left: auto; }
+
+.cli-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+.cli-empty .cli-icon { margin-bottom: 4px; }
+.cli-empty b { font-size: 15px; }
+.cli-empty p { margin: 0; max-width: 40ch; color: var(--co-text-2); font-size: 12px; }
+.cli-empty .mc-btn { margin-top: 6px; }
+/* While the first scan or a help page is read, its wait stands where the page says that there is none. */
+[data-wait-area] :is(.cli-empty, .cli-wait) { visibility: hidden; }
+
+/* The tabs and what belongs to one of them, where the window's bar has no room for them. */
+.cli-bar { display: none; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mc-cli > .cli-bar { padding: 10px 14px; border-bottom: 1px solid var(--co-line); }
+.cli-n { font-size: 11px; font-weight: 500; color: var(--co-text-3); }
+
+/* The list: what can be done here, the marks and the commands. One that only reads and needs nothing runs from its row. */
+.cli-hint { display: none; margin: 0 0 0 4px; font-size: 12.5px; color: var(--co-text-2); }
+.cli-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 0 4px; font-size: 11.5px; color: var(--co-text-3); }
+.cli-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.cli-tree { padding: 0 6px 12px; }
+.cli-tg { padding: 9px 8px 3px; font-size: 11px; font-weight: 600; color: var(--co-text-3); }
+.cli-row { position: relative; display: flex; align-items: center; border-radius: 6px; }
+.cli-row:hover { background: var(--co-hover); }
+.cli-row.cli-sel { background: var(--co-paper); box-shadow: 0 0 0 1px var(--cli-edge); }
+.cli-row[data-depth="1"] { padding-left: 18px; }
+.cli-row[data-depth="2"] { padding-left: 36px; }
+.cli-row[data-depth="3"] { padding-left: 54px; }
+.cli-row[data-depth="4"] { padding-left: 72px; }
+.cli-row[data-depth="5"] { padding-left: 90px; }
+.cli-row[data-depth="6"] { padding-left: 108px; }
+.cli-row[data-depth="7"] { padding-left: 126px; }
+.cli-tog { flex: none; width: 20px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: var(--co-text-3); }
+.mc-cli .cli-tog .mc-icon { width: 10px; height: 10px; stroke-width: 1.8; }
+button.cli-tog:hover { color: var(--co-text); }
+.cli-node, .cli-sub { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; text-align: left; white-space: nowrap; }
+.cli-node { padding: 3px 8px 3px 0; font: 12.5px/18px var(--cli-mono); }
+.cli-tree :is(.cli-node, .cli-tog):focus-visible { outline-offset: -2px; border-radius: 6px; }
+.cli-now { position: absolute; right: 4px; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 5px; background: var(--co-cta); color: var(--co-cta-fg); font: 600 11px var(--co-font); visibility: hidden; }
+.mc-cli .cli-now .mc-icon { width: 9px; height: 9px; }
+.cli-row:is(:hover, :focus-within) .cli-now { visibility: visible; }
+.cli-row:is(:hover, :focus-within):has(.cli-now) .cli-node { padding-right: 58px; }
+.cli-row:is(:hover, :focus-within):has(.cli-now) .cli-dot { display: none; }
+@media (hover: none) { .cli-now { visibility: visible; } }
+.cli-d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 11.5px var(--co-font); color: var(--co-text-3); }
+.cli-cnt { font: 11px var(--co-font); color: var(--co-text-3); }
+.cli-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--co-done); }
+.cli-sym { flex: none; display: inline-grid; }
+.mc-cli .cli-sym .mc-icon { width: 11px; height: 11px; }
+.cli-change { color: var(--cli-amber); }
+.cli-blocked { color: var(--co-text-3); }
+.cli-none { margin: 16px 10px; font-size: 12px; color: var(--co-text-3); }
+
+/* One command: its name, what it needs and the bar that runs it, which stays in sight whatever is scrolled. */
+.cli-dh { flex: none; padding: 14px 20px 12px; border-bottom: 1px solid var(--co-line); }
+.cli-hl { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.cli-path { min-width: 0; margin: 0; font: 650 16px/1.4 var(--cli-mono); }
+.cli-path:focus, .cli-out:focus { outline: none; }
+.cli-hl > .cli-go { flex: none; }
+.cli-desc { margin: 2px 0 0; color: var(--co-text-2); }
+.cli-detail { padding: 16px 20px 22px; }
+.cli-detail .mc-group-h { padding: 4px 6px 4px 2px; border-radius: 6px; }
+.cli-detail :is(.cli-fields, .cli-rest, .cli-form, .cli-subs, .cli-note) + .mc-group-h { margin-top: 12px; }
+.cli-blank b { max-width: 26em; font-weight: 600; text-wrap: balance; }
+.cli-why { display: flex; align-items: center; gap: 6px; margin: 0; }
+.cli-why .mc-icon { color: var(--co-text-3); }
+.cli-wait { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--co-text-2); }
+.cli-detail .cli-alert { margin: 0; }
+.cli-usage { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border-radius: 9px; background: var(--co-chip); }
+.cli-usage code { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; user-select: text; }
+.cli-usage .mc-btn { flex: none; }
+.cli-about { display: grid; gap: 12px; padding-top: 8px; }
+.cli-long { margin: 0; color: var(--co-text-2); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; user-select: text; }
+.cli-arg { color: var(--cli-arg); }
+.cli-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--co-text-3); }
+.cli-tag { padding: 1px 7px; border-radius: 10px; font-weight: 500; color: var(--cli-ok); background: color-mix(in srgb, var(--co-done) 11%, transparent); }
+.cli-flags { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cli-flags th { padding: 6px 8px; border-bottom: 1px solid var(--co-line); text-align: left; font-size: 11.5px; font-weight: 600; color: var(--co-text-3); }
+.cli-flags td { padding: 7px 8px; border-bottom: 1px solid var(--co-line); vertical-align: top; }
+.cli-flags td:first-child { font-family: var(--cli-mono); white-space: nowrap; }
+.cli-ty { font: 11.5px var(--cli-mono); color: var(--co-text-3); white-space: nowrap; }
+.cli-ds { color: var(--co-text-2); }
+.cli-def { margin-left: 6px; color: var(--co-text-3); }
+.cli-req { margin-left: 2px; color: var(--cli-bad); font-weight: 600; }
+.cli-subs h3:not(:first-child) { margin-top: 14px; }
+.cli-subs h3 { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--co-text-2); }
+.cli-sub { width: 100%; padding: 6px 8px; border-radius: 7px; font: 12.5px var(--cli-mono); }
+.cli-sub:hover { background: var(--co-hover); }
+
+.cli-kind { flex: none; padding: 1px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 500; color: var(--co-text-2); background: var(--co-chip); }
+.cli-kind.cli-change { color: var(--cli-amber); background: color-mix(in srgb, var(--co-wait) 13%, transparent); }
+.cli-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px 18px; }
+.cli-fields + .cli-fields { margin-top: 14px; }
+.cli-rest { padding-top: 8px; }
+.cli-field { display: grid; gap: 4px; min-width: 0; }
+.cli-l { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.cli-l code { flex: none; max-width: 100%; font-size: 12px; }
+.cli-l small { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; color: var(--co-text-3); }
+.cli-l .cli-req { margin-left: -4px; }
+.cli-in { width: 100%; min-width: 0; height: 32px; margin: 0; padding: 4px 9px; border: 1px solid var(--cli-edge); border-radius: 8px;
+  background: var(--co-paper); color: var(--co-text); font: 12.5px var(--cli-mono); }
+.cli-in:focus { outline: none; border-color: var(--co-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--co-focus) 16%, transparent); }
+.cli-in:disabled, .cli-check input:disabled { opacity: .6; }
+.cli-in::placeholder { color: var(--co-text-3); }
+.cli-check { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.cli-check input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--co-cta); }
+.cli-set { margin-left: 4px; font-weight: 500; color: var(--cli-arg); }
+
+.cli-foot { flex: none; display: grid; grid-template: "say say say" "line copy go" / minmax(0, 1fr) auto auto; align-items: center; gap: 0 6px; padding: 10px 20px; border-top: 1px solid var(--co-line); }
+.cli-foot > :is(.cli-need, .cli-why) { grid-area: say; justify-self: start; margin-bottom: 7px; }
+.cli-foot > .cli-confirm { grid-column: 1 / -1; }
+.cli-need { font-size: 12.5px; text-align: left; }
+.cli-line { grid-area: line; position: relative; min-width: 0; height: 34px; }
+/* One line, and the whole of it where it is pointed at or focused: it grows upwards over the page. */
+.cli-line code { position: absolute; inset: auto 0 0; padding: 7px 12px; border-radius: 9px; background: color-mix(in srgb, var(--co-text) 5%, var(--co-paper)); font-size: 12.5px; line-height: 20px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; user-select: text; cursor: text; }
+:is(.cli-line code:is(:hover, :focus), .cli-confirm) .cli-w { display: inline-block; max-width: 100%; }
+.cli-line code:is(:hover, :focus) { z-index: 3; max-height: 40vh; overflow: auto; white-space: pre-wrap; box-shadow: 0 0 0 1px var(--cli-edge); }
+.cli-foot > .mc-btn { min-height: 34px; border-radius: 9px; }
+.cli-foot > .mc-quiet { grid-area: copy; }
+.cli-foot > .cli-do { grid-area: go; }
+/* While it runs, a ring and 运行中… stand where the mark and the label were. There is room for them from the start. */
+.cli-do { min-width: 8em; }
+.cli-going, .cli-do[data-spinning] > :not(.cli-going, .co-wait-ring) { display: none; }
+.cli-foot .cli-do[data-spinning] > .cli-going { display: inline; visibility: visible; }
+.cli-foot .cli-do > .co-wait-ring { position: relative; inset: auto; order: -1; margin: 0; }
+.cli-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.cli-foot:has(.cli-confirm) { background: color-mix(in srgb, var(--co-wait) 8%, var(--co-paper)); }
+.cli-confirm { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; }
+.cli-confirm p { grid-column: 1 / -1; margin: 0; font-weight: 500; color: var(--cli-amber); }
+.cli-confirm code { max-height: 30vh; overflow: auto; font-size: 12.5px; white-space: pre-wrap; user-select: text; }
+
+.cli-out { display: grid; gap: 8px; min-width: 0; margin-bottom: 20px; }
+.cli-out-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12px; color: var(--co-text-2); }
+.cli-out-h .mc-btn { margin-left: auto; }
+.cli-exit { font-weight: 600; color: var(--cli-ok); }
+.cli-exit.cli-bad, .cli-miss { color: var(--cli-bad); }
+.cli-cut { color: var(--cli-amber); }
+.cli-note { margin: 0; font-size: 12px; color: var(--co-text-3); }
+.cli-pre { max-height: 420px; margin: 0; overflow: auto; padding: 10px 12px; border: 1px solid var(--co-line); border-radius: 9px;
+  background: var(--cli-side); font: 12px/1.55 var(--cli-mono); white-space: pre; user-select: text; }
+.cli-err { color: var(--co-text-2); background: transparent; white-space: pre-wrap; }
+.cli-table { max-height: 420px; overflow: auto; border: 1px solid var(--co-line); border-radius: 9px; }
+.cli-table table { min-width: 100%; border-collapse: collapse; font-size: 12px; }
+.cli-table th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid var(--co-line); background: var(--cli-side);
+  text-align: left; font-weight: 600; color: var(--co-text-2); white-space: nowrap; }
+.cli-table td { max-width: 280px; padding: 5px 10px; border-bottom: 1px solid var(--co-line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.cli-table tr:last-child td { border-bottom: 0; }
+.cli-nil { color: var(--co-text-3); }
+
+/* The columns balance inside an element of natural height; the scroll box around it is the one sized. */
+.cli-feat { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 18px 16px; }
+.cli-cols { columns: 2; column-gap: 28px; }
+.cli-fg { break-inside: avoid; padding-top: 12px; }
+.cli-fg h3 { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--co-text-2); }
+.cli-frow { display: grid; grid-template-columns: 16px minmax(84px, 32%) minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 4px;
+  border-bottom: 1px solid var(--co-line); font-size: 12.5px; }
+.cli-frow.cli-off { color: var(--co-text-3); }
+.cli-yes { display: inline-grid; color: var(--cli-ok); }
+.cli-nope { display: inline-grid; color: var(--co-text-3); }
+.cli-fcode { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px var(--cli-mono); color: var(--co-text-3); }
+.cli-fcode code { font-size: inherit; }
+.cli-cmd { font: inherit; color: inherit; border-radius: 4px; }
+.cli-cmd:hover { color: var(--co-text); text-decoration: underline; text-underline-offset: 3px; }
+.cli-sep { font-style: normal; }
+
+/* Without tints and shadows the dot keeps its color, and the row and the line on show get an edge. */
+@media (forced-colors: active) {
+  .cli-dot { forced-color-adjust: none; }
+  .cli-sel, .cli-line code:is(:hover, :focus) { outline: 1px solid ButtonText; }
+}
+
+/* What an update of the CLI changed. */
+.cli-news { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px 24px; }
+.cli-news > * { max-width: 812px; }
+.cli-nh { display: flex; align-items: center; gap: 11px; margin-bottom: 18px; }
+.cli-nh .cli-icon { flex: none; width: 28px; height: 28px; border-radius: 8px; }
+.cli-news .cli-nh .cli-icon .mc-icon { width: 16px; height: 16px; stroke-width: 1.5; }
+.cli-nh > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 11px; }
+.cli-nh h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 650; }
+.cli-nh small { font-size: 12px; color: var(--co-text-3); }
+.cli-seen { flex: none; min-height: 30px; padding: 0 11px; border-radius: 8px; font-weight: 550; }
+.cli-ns { margin-bottom: 22px; }
+.cli-ns h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+.cli-ns ul { margin: 0; padding: 0; list-style: none; }
+.cli-ns > p { margin: 0; color: var(--co-text-3); }
+.cli-nr { display: grid; grid-template-columns: minmax(170px, 26%) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 38px; padding: 6px 0; border-top: 1px solid var(--co-line); }
+.cli-nr code, .cli-ns .cli-note code { font-size: 11.5px; }
+.cli-nr > span code { color: var(--co-text-2); }
+.cli-ns > .cli-note { padding-top: 9px; border-top: 1px solid var(--co-line); }
+
+@container cli (width < 720px) {
+  .cli-bar { display: flex; }
+  .cli-hint { display: block; }
+  .cli-head { grid-template-columns: auto minmax(0, 1fr); padding: 12px 14px 10px; }
+  .cli-act { order: 1; grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; }
+  .cli-alert { margin-inline: 14px; }
+  .cli-row.cli-sel:not(:hover) { background: none; box-shadow: none; }
+  .cli-dh { padding: 10px 14px 12px 8px; }
+  .cli-hl { gap: 8px; }
+  .cli-desc { padding-left: 8px; }
+  .cli-detail { padding: 14px 14px 20px; }
+  .cli-foot { padding: 10px 14px; }
+  .cli-feat { padding: 0 14px 14px; }
+  .cli-cols { columns: 1; }
+}
+@container cli (width < 520px) {
+  .cli-flags thead { display: none; }
+  .cli-flags tr { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid var(--co-line); }
+  .cli-flags td { padding: 0 4px; border: 0; }
+  .cli-flags .cli-ds { grid-column: 1 / -1; }
+  .cli-frow { grid-template-columns: 16px minmax(0, 1fr); }
+  .cli-fcode { grid-column: 2; }
+  /* Without room for the numbers the tabs are just their names: a number that wraps is cut off. */
+  .cli-bar .mc-seg { flex: 0 1 auto; max-width: 100%; }
+  .cli-bar .mc-seg button { flex-wrap: wrap; justify-content: center; height: 28px; padding: 4px 8px; overflow: hidden; }
+  .cli-news { padding: 16px 14px; }
+  /* The command and its page, with what it does below. */
+  .cli-nr { grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 8px 0; }
+  .cli-nr > span { grid-area: 2 / 1 / 3 / 3; }
+}
+@container mcbar (width < 500px) { .mc-bar > .mc-xp-new-one { display: none; } }
+/* The words are longer: only the tab on show has its number. */
+@container mcbar (width < 640px) { :lang(en) .mc-seg-bar [data-mc="cli-tab"]:not([aria-pressed="true"]) .mc-n { display: none; } }
+/* In a narrow column the line has a row of its own. */
+@container mcdetail (width < 600px) {
+  .cli-foot { grid-template: "line line line" "say copy go" / minmax(0, 1fr) auto auto; gap: 8px 6px; }
+  .cli-foot > :is(.cli-need, .cli-why) { margin: 0; }
+  .cli-confirm { grid-template-columns: minmax(0, 1fr); }
+}

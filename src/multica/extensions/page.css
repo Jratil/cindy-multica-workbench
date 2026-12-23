@@ -1,0 +1,144 @@
+/* The extension tab of the command page (page.js). It sits inside .mc-cli and takes its tokens and its container:
+   below 720px the list, the extension and the preview stack. */
+.mc-xp { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 290px minmax(0, 1fr); border-top: 1px solid var(--co-line); }
+.mc-xp-alone { grid-template-columns: minmax(0, 1fr); }
+.mc-xp-list { display: grid; align-content: start; gap: 2px; padding: 10px 6px; border-right: 1px solid var(--co-line); background: var(--cli-side); overflow: auto; overscroll-behavior: contain; }
+.mc-xp-one { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 9px; text-align: left; }
+.mc-xp-one:hover { background: var(--co-hover); }
+.mc-xp-one[aria-current="true"], .mc-xp-one[aria-current="true"]:hover { background: var(--co-paper); border-color: var(--cli-edge); }
+.mc-xp-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--co-focus) 14%, var(--co-paper)); color: var(--co-focus); }
+.mc-cli .mc-xp-ic .mc-icon { width: 16px; height: 16px; }
+.mc-xp-off .mc-xp-ic, .mc-xp-refused .mc-xp-ic { background: var(--co-chip); color: var(--co-text-3); }
+.mc-xp-t { min-width: 0; }
+.mc-xp-one b, .mc-xp-one small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-xp-one b { font-size: 13px; font-weight: 600; }
+.mc-xp-one small { font-size: 11.5px; color: var(--co-text-3); }
+.mc-xp-off b { color: var(--co-text-2); }
+.mc-xp-new { width: 7px; height: 7px; border-radius: 50%; background: var(--co-live); }
+
+.mc-xp-main { min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 22px 22px; }
+.mc-xp-head { display: flex; align-items: flex-start; gap: 10px; }
+.mc-xp-head > div { display: flex; align-items: center; gap: 0 10px; min-width: 0; min-height: 24px; }
+.mc-xp-head > div:first-child { flex: 1; flex-wrap: wrap; }
+.mc-xp-head > div:last-child:not(:first-child) { flex: none; }
+.mc-xp-name { font-size: 17px; line-height: 1.4; font-weight: 650; }
+.mc-xp-name:focus { outline: none; }
+.mc-xp-head small { font-size: 12px; color: var(--co-text-3); }
+.mc-xp-about { margin: 3px 0 0; font-size: 13px; color: var(--co-text-2); }
+.mc-xp-sw { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: color-mix(in srgb, var(--co-text) 22%, transparent); }
+.mc-xp-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.mc-xp-sw[aria-checked="true"] { background: var(--co-done); }
+.mc-xp-sw[aria-checked="true"]::after { transform: translateX(14px); }
+.mc-xp-sw:focus-visible { border-radius: 10px; }
+
+/* One part of an extension: what it is on the left, its lines on the right. */
+.mc-xp-sec { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 14px; padding: 13px 0; border-bottom: 1px solid var(--co-line); font-size: 13px; }
+.mc-xp-sec:last-child { border-bottom: 0; }
+:is(.mc-xp-about, .mc-xp-head) + .mc-xp-sec { margin-top: 2px; }
+.mc-xp-offer :is(.mc-xp-about, .mc-xp-head) + .mc-xp-sec { margin-top: 6px; }
+.mc-xp-sec h4 { margin: 0; padding-top: 3px; font-size: 12.5px; font-weight: 600; color: var(--co-text-2); }
+.mc-xp-sec h4 small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--co-text-3); }
+.mc-xp-sec h4 .help-q { margin-left: 5px; vertical-align: 1px; }
+.mc-xp-items { display: grid; gap: 1px; }
+.mc-xp-it { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 0 10px; align-items: baseline; min-height: 27px; padding-top: 3px; }
+.mc-xp-it > b { font-weight: 500; }
+:is(.mc-xp, .mc-xp-offer, .mc-xp-foot, .mc-xp-empty) code { font: 12px/1.6 var(--cli-mono); color: var(--co-text-2); overflow-wrap: anywhere; user-select: text; }
+.mc-xp-w { display: inline-block; max-width: 100%; }
+.mc-xp-v { display: inline-block; padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--co-focus) 11%, transparent); color: color-mix(in srgb, var(--co-focus) 82%, var(--co-text)); font: 11.5px/1.65 var(--co-font); }
+.mc-xp-own { background: var(--co-chip); color: var(--co-text-2); }
+.mc-xp-ask { background: color-mix(in srgb, var(--co-wait) 16%, transparent); color: var(--cli-amber); }
+.mc-xp-chips { padding-top: 2px; line-height: 1.9; }
+.mc-xp-prog { display: grid; gap: 5px; }
+.mc-xp-prog + .mc-xp-prog { margin-top: 12px; }
+.mc-xp-prog > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.mc-xp-prog b { font-weight: 600; }
+.mc-xp-dim { font-size: 12.5px; color: var(--co-text-3); }
+.mc-xp-host { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; }
+.mc-xp-open { padding: 0 6px; border-radius: 5px; background: color-mix(in srgb, var(--co-wait) 16%, transparent); color: var(--cli-amber); font-size: 11.5px; line-height: 1.65; }
+.mc-xp-ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--cli-ok); }
+.mc-cli .mc-xp-ok .mc-icon { width: 12px; height: 12px; }
+.mc-xp-gone { font-size: 12.5px; color: var(--cli-bad); }
+.mc-xp-sec code + .mc-xp-gone { display: block; margin-top: 3px; }
+.mc-xp-need { font-size: 12px; color: var(--cli-amber); }
+.mc-btn.mc-xp-do { min-height: 22px; padding: 1px 8px; }
+.mc-cli .mc-xp-do .mc-icon { width: 11px; height: 11px; }
+.mc-xp-sets { gap: 8px 14px; }
+.mc-xp-sets h4 { padding-top: 5px; }
+.mc-xp-f { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.mc-xp-in { width: 220px; max-width: 100%; height: 29px; padding: 0 9px; border: 1px solid var(--cli-edge); border-radius: 7px; background: var(--co-paper); color: var(--co-text); font: 13px var(--co-font); }
+/* Entered from elsewhere, a field stays clear of the message at the bottom of the page. */
+.mc-xp-in { scroll-margin-bottom: 96px; }
+.mc-xp-in:focus { outline: none; border-color: var(--co-focus); }
+.mc-xp-in::placeholder { color: var(--co-text-3); }
+.mc-xp-said { display: inline-flex; align-items: center; gap: 8px; }
+
+/* A newer file, and the question before an extension goes. */
+.mc-xp-up { margin-top: 14px; border: 1px solid color-mix(in srgb, var(--co-live) 38%, transparent); border-radius: 11px; background: color-mix(in srgb, var(--co-live) 6%, var(--co-paper)); }
+.mc-xp-up > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 10px 9px 14px; font-size: 13px; }
+.mc-xp-up > div > b { flex: 1; font-weight: 600; }
+.mc-xp-up > p { margin: 0; padding: 0 14px 11px; font-size: 12.5px; color: var(--co-text-2); }
+.mc-xp-up + .mc-xp-sec { margin-top: 2px; }
+.mc-xp-diff { display: grid; grid-template-columns: minmax(34px, max-content) minmax(92px, auto) minmax(0, 1fr); gap: 6px 10px; align-items: baseline; margin: 0; padding: 2px 14px 12px; list-style: none; font-size: 12.5px; }
+.mc-xp-diff li { display: contents; }
+.mc-xp-diff em { font-style: normal; font-size: 11.5px; color: var(--cli-ok); }
+.mc-xp-diff .mc-xp-changed em { color: var(--cli-amber); }
+.mc-xp-diff .mc-xp-removed em, .mc-xp-diff li > span:last-child:not(.mc-xp-host) { color: var(--co-text-3); }
+.mc-xp-diff b { max-width: 180px; font-weight: 600; }
+.mc-xp-confirm { margin-top: 12px; }
+
+/* A file before it is added: what it does, a preview of its part of the issue page, and the decision. */
+.mc-xp-offer { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 312px; border-top: 1px solid var(--co-line); }
+.mc-xp-side { min-width: 0; padding: 14px 18px; border-left: 1px solid var(--co-line); background: var(--cli-side); overflow: auto; overscroll-behavior: contain; }
+.mc-xp-side > p { margin: 0 0 10px; font-size: 11.5px; color: var(--co-text-3); }
+.mc-xp-paper { padding: 10px 15px 15px; border-radius: 12px; background: var(--co-paper); box-shadow: 0 0 0 1px var(--co-line), 0 6px 18px rgba(0, 0, 0, .06); }
+.mc-xp-paper .mc-x { margin: 0; padding: 0; border: 0; }
+.mc-xp-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 11px 20px; border-top: 1px solid var(--co-line); }
+.mc-xp-foot code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--co-text-3); }
+
+/* The files found, and the tab before there is anything. */
+.cli-bar > .mc-xp-new-one { margin-left: auto; }
+.mc-xp-where { margin: 5px 0 12px; font-size: 12.5px; color: var(--co-text-2); }
+.mc-xp-where .mc-ibtn, .mc-xp-empty p .mc-ibtn { margin: -4px 2px -4px 4px; vertical-align: middle; }
+.mc-xp-found { display: grid; gap: 8px; }
+.mc-xp-file { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--co-line); border-radius: 11px; text-align: left; }
+button.mc-xp-file:hover { background: var(--co-hover); }
+.mc-xp-file > .mc-icon { color: var(--co-text-3); }
+.mc-xp-file .mc-xp-t { display: grid; gap: 1px; }
+.mc-xp-file b { font-weight: 600; }
+.mc-xp-file small { margin-left: 4px; font-size: 12px; color: var(--co-text-3); }
+.mc-xp-file .mc-xp-t > code { font-size: 11.5px; color: var(--co-text-3); }
+.mc-xp-gone code { color: inherit; }
+.mc-xp-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; border-top: 1px solid var(--co-line); text-align: center; }
+.mc-xp-empty .mc-xp-ic { width: 44px; height: 44px; margin-bottom: 4px; border-radius: 13px; }
+.mc-cli .mc-xp-empty .mc-xp-ic .mc-icon { width: 22px; height: 22px; }
+.mc-xp-empty > b { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.mc-xp-empty p { margin: 0; font-size: 12.5px; color: var(--co-text-2); }
+.mc-xp-empty > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+/* A list that is there at once never shows that it was waited for. */
+.mc-xp-wait { flex-direction: row; animation: ar-late 1ms linear 160ms both; }
+
+@media (forced-colors: active) {
+  .mc-xp-sw { border: 1px solid ButtonText; }
+  .mc-xp-sw::after { top: 1px; left: 1px; background: ButtonText; }
+  .mc-xp-new { forced-color-adjust: none; }
+}
+
+@container cli (width < 720px) {
+  .mc-xp { display: flex; flex-direction: column; }
+  .mc-xp-list { flex: 0 0 auto; max-height: 34%; padding: 6px; border-right: 0; border-bottom: 1px solid var(--co-line); }
+  .mc-xp-one { padding: 6px 10px; }
+  .mc-xp-main { flex: 1 1 auto; padding: 14px 14px 20px; }
+  .mc-xp-offer { display: block; overflow: auto; overscroll-behavior: contain; }
+  .mc-xp-offer > .mc-xp-main, .mc-xp-side { overflow: visible; }
+  .mc-xp-side { border-left: 0; border-top: 1px solid var(--co-line); padding: 14px; }
+  .mc-xp-foot { padding: 10px 14px; }
+}
+@container cli (width < 520px) {
+  .mc-xp-sec { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 11px 0; }
+  .mc-xp-sec h4 { padding-top: 0; }
+  .mc-xp-sec h4 small { display: inline; margin: 0 0 0 6px; }
+  .mc-xp-sets h4 + .mc-xp-f + h4 { margin-top: 6px; }
+  .mc-xp-in { width: 100%; }
+  .mc-xp-diff { grid-template-columns: minmax(34px, max-content) minmax(0, 1fr); gap: 0 10px; }
+  .mc-xp-diff li > :last-child { grid-column: 2; margin-bottom: 7px; }
+}

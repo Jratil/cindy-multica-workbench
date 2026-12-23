@@ -1,0 +1,62 @@
+{
+  "multica": 1,
+  "key": "devtools",
+  "name": "研发工具",
+  "version": "1.2.0",
+  "author": "平台组",
+  "about": "在任务上看需求、合并请求和流水线",
+  "programs": {
+    "dev": {
+      "command": "devtool",
+      "hosts": ["gateway.example.test"],
+      "folder": "~/.devtool",
+      "help": "https://docs.example.test/devtool"
+    }
+  },
+  "settings": {
+    "repo": { "label": "默认仓库", "example": "team/app" }
+  },
+  "values": {
+    "req": { "label": "需求号", "find": ["external:dev", "metadata:dev", "text:DEV-#"], "ask": "DEV-…" },
+    "branch": { "label": "分支", "find": ["branch"] }
+  },
+  "cards": [
+    {
+      "key": "req",
+      "name": "需求",
+      "run": ["dev", "plan", "get", "{req}", "--json"],
+      "show": { "status": "{status.name}", "key": "{key}", "note": "{owner.name} · {due|date}", "link": "{url}" },
+      "tones": { "run": ["开发中", "测试中"], "done": ["已上线"] }
+    },
+    {
+      "key": "mrs",
+      "name": "合并请求",
+      "run": ["dev", "mr", "list", "--search", "{req}", "--json"],
+      "show": { "list": "", "status": "{state}", "key": "!{iid}", "title": "{title}", "link": "{web_url}" },
+      "tones": { "wait": { "opened": "" }, "done": { "merged": "" } },
+      "rows": 2
+    },
+    {
+      "key": "pipes",
+      "name": "流水线",
+      "run": ["dev", "ci", "list", "--repo", "{repo}", ["--branch", "{branch}"], "--json"],
+      "show": { "list": "items", "status": "{status}", "key": "#{id}", "time": "{updated_at}", "link": "{web_url}" },
+      "tones": { "bad": { "failed": "失败" }, "done": { "success": "通过" }, "run": { "running": "进行中" } },
+      "rows": 1
+    }
+  ],
+  "buttons": [
+    {
+      "key": "run",
+      "name": "触发流水线",
+      "run": ["dev", "ci", "run", "--repo", "{repo}", "--branch", "{branch}"],
+      "after": ["pipes"]
+    },
+    {
+      "key": "deploy",
+      "name": "发到测试环境",
+      "run": ["dev", "release", "create", "--branch", "{branch}", "--env", "{env}"],
+      "ask": { "env": { "label": "环境", "options": ["test1", "test2"] } }
+    }
+  ]
+}

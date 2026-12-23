@@ -1,0 +1,5 @@
+.reference/
+node_modules/
+*.cindy
+.DS_Store
+dev/preview.html
