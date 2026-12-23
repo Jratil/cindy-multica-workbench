@@ -1,4 +1,6 @@
-import { test } from 'node:test';
+// The Git of a project, in repositories made for it. multica-project-gits.test.js runs this file again for every further Git
+// of the computer.
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -9,9 +11,33 @@ import { system } from '../../../plugin/node/system/index.cjs';
 import { mac, onWindows, temporary, windows } from './fixtures/native.js';
 
 const { gitPath } = system;
+
+// Every Git the worker would take here if it had not found the ones before it. On macOS the command line tools have one, and
+// Xcode has another that is often newer.
+async function gitsHere() {
+  const { realpath } = fs, found = [];
+  const hide = mock.method(fs, 'realpath', async (file, ...rest) => {
+    const real = await realpath(file, ...rest);
+    if (found.includes(real)) throw new Error('found before');
+    return real;
+  });
+  try { for (let git; (git = await system.git().catch(() => null)); ) found.push(git); } finally { hide.mock.restore(); }
+  return found;
+}
+const [first = null, ...others] = await gitsHere(), again = import.meta.url.endsWith('?others');
+const versions = again ? others.map(git => ' · ' + execFileSync(git, ['--version'], { encoding: 'utf8' }).trim()) : [''];
+
+/** A test that needs Git: with the one the worker takes, or in the other file with each of the others, by the name of its version. */
+function gitTest(name, options, fn = options) {
+  for (const [i, git] of (again ? others : [first]).entries()) test(name + versions[i], fn === options ? {} : options, (t) => {
+    t.mock.method(system, 'git', async () => git);
+    return fn(t);
+  });
+}
+
 // The system's Git, away from the settings of whoever runs the tests: only the worker reads those, from this folder.
 async function gitIn(t, home, more = {}) {
-  const git = await system.git().catch(() => null);
+  const git = await system.git();
   if (!git && process.env.CI) throw new Error('these tests need Git here');
   if (!git) return null;
   if (windows) {
@@ -46,7 +72,7 @@ test('only a named branch and a complete machine-readable status prove a clean c
   }
 });
 
-test('local project inspection reads a clean fixture, detects changes, and refuses an unfinished operation', async (t) => {
+gitTest('local project inspection reads a clean fixture, detects changes, and refuses an unfinished operation', async (t) => {
   const root = await temporary(t, 'sample project ');
   const git = await gitIn(t, await temporary(t));
   if (!git) return t.skip('No system Git');
@@ -101,7 +127,7 @@ async function checkoutFixture(t, more) {
   return { tmp, directory, parent, ignore, destination, file, fixture, worktreeBranch, expected, call, preview, create, checkoutKey };
 }
 
-test('a new worktree starts at the inspected commit and leaves pending edits, the index and hooks alone', async (t) => {
+gitTest('a new worktree starts at the inspected commit and leaves pending edits, the index and hooks alone', async (t) => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { directory, file, fixture, worktreeBranch, expected, call, preview, create, destination, parent, ignore } = c;
@@ -154,7 +180,34 @@ test('a new worktree starts at the inspected commit and leaves pending edits, th
   await assert.rejects(fs.lstat(path.join(directory, '.cindy-worktrees')), { code: 'ENOENT' });
 });
 
-test('checkout suffixes and branch names are single path components and existing slots cannot be reused', async t => {
+gitTest('a new worktree has everything as it was committed, and packed branches and the settings stay as they are', async t => {
+  const c = await checkoutFixture(t);
+  if (!c) return;
+  const { directory, destination, worktreeBranch, fixture, create } = c, packed = path.join(directory, '.git', 'packed-refs');
+  if (mac) {
+    await fs.writeFile(path.join(directory, 'run.sh'), '#!/bin/sh\n', { mode: 0o755 });
+    await fs.symlink('demo.txt', path.join(directory, 'link'));
+  }
+  await fs.mkdir(path.join(directory, 'deep', 'er'), { recursive: true });
+  await fs.writeFile(path.join(directory, 'deep', 'er', 'note.txt'), 'below');
+  fixture('add', '.');
+  fixture('-c', 'user.name=Sample', '-c', 'user.email=sample@example.invalid', 'commit', '-qm', 'More');
+  fixture('branch', 'feature/zero');
+  fixture('pack-refs', '--all');
+  const head = fixture('rev-parse', 'HEAD'), before = [await fs.readFile(packed, 'utf8'), fixture('config', '--local', '--list'), (await fs.readdir(path.dirname(packed))).sort().join()];
+  const { writeGit } = system, kept = [];
+  t.mock.method(system, 'writeGit', (project, args, env, scope) => { kept.push(!!scope.existing); return writeGit(project, args, env, scope); });
+  assert.deepEqual(await create({ head }), { ok: true, branch: worktreeBranch, head, clean: true });
+  assert.deepEqual(kept, [false, true], 'the branch is made first, and nothing may write to it while the files come');
+  assert.deepEqual([fixture('-C', destination, 'status', '--porcelain'), fixture('-C', destination, 'ls-files'), fixture('rev-parse', worktreeBranch)], ['', fixture('ls-files'), head]);
+  assert.equal(await fs.readFile(path.join(destination, 'deep', 'er', 'note.txt'), 'utf8'), 'below');
+  if (mac) assert.deepEqual([(await fs.stat(path.join(destination, 'run.sh'))).mode & 0o100, await fs.readlink(path.join(destination, 'link'))], [0o100, 'demo.txt']);
+  // Nothing else of the repository was written to: the one new thing in it is the folder of its worktrees.
+  const after = (await fs.readdir(path.dirname(packed))).filter(name => name !== 'worktrees').sort().join();
+  assert.deepEqual([await fs.readFile(packed, 'utf8'), fixture('config', '--local', '--list'), after], before);
+});
+
+gitTest('checkout suffixes and branch names are single path components and existing slots cannot be reused', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, parent, ignore, destination, create, fixture, checkoutKey, worktreeBranch, preview } = c;
@@ -205,7 +258,7 @@ test('checkout suffixes and branch names are single path components and existing
   assert.equal(fixture('branch', '--format=%(refname:short)'), 'sample');
 });
 
-test('tracked slot reservations block a specific checkout even when staged for deletion', async t => {
+gitTest('tracked slot reservations block a specific checkout even when staged for deletion', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { destination, ignore, fixture, create, preview, checkoutKey, worktreeBranch } = c;
@@ -225,7 +278,7 @@ test('tracked slot reservations block a specific checkout even when staged for d
   assert.equal(fixture('branch', '--format=%(refname:short)'), 'sample');
 });
 
-test('an already ignored shared parent keeps other worktrees and needs no private directory or extra files', async t => {
+gitTest('an already ignored shared parent keeps other worktrees and needs no private directory or extra files', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { directory, parent, ignore, call, fixture, create, expected } = c;
@@ -253,7 +306,7 @@ test('an already ignored shared parent keeps other worktrees and needs no privat
   assert.equal(fixture('status', '--porcelain', '--untracked-files=all'), '');
 });
 
-test('a pre-existing ignore file can cover the new leaf without being rewritten', async t => {
+gitTest('a pre-existing ignore file can cover the new leaf without being rewritten', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { parent, ignore, fixture, create } = c;
@@ -270,7 +323,7 @@ test('a pre-existing ignore file can cover the new leaf without being rewritten'
   assert.equal(fixture('status', '--porcelain', '--untracked-files=all'), before);
 });
 
-test('a flattened name including the suffix must fit a single directory component', async t => {
+gitTest('a flattened name including the suffix must fit a single directory component', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const long = '日'.repeat(42) + '/' + '期'.repeat(41) + '-' + c.checkoutKey;
@@ -280,7 +333,7 @@ test('a flattened name including the suffix must fit a single directory componen
   await assert.rejects(fs.lstat(c.parent), { code: 'ENOENT' });
 });
 
-test('a clean checkout stays clean and linked verification requires both back references', async t => {
+gitTest('a clean checkout stays clean and linked verification requires both back references', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { directory, destination, fixture, create, call, expected } = c;
@@ -305,7 +358,7 @@ test('a clean checkout stays clean and linked verification requires both back re
   }
 });
 
-test('checkout previews are opt-in, do not write and keep the current branch available on unsafe sites', async t => {
+gitTest('checkout previews are opt-in, do not write and keep the current branch available on unsafe sites', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, directory, parent, ignore, call, preview, expected, worktreeBranch, checkoutKey } = c;
@@ -350,7 +403,7 @@ test('checkout previews are opt-in, do not write and keep the current branch ava
   assert.deepEqual((await fs.readdir(parent)).sort(), ['.gitignore', 'another']);
 });
 
-test('conventional and managed worktree paths cannot contain nested checkouts', async t => {
+gitTest('conventional and managed worktree paths cannot contain nested checkouts', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   let from = c.directory;
@@ -368,7 +421,7 @@ test('conventional and managed worktree paths cannot contain nested checkouts', 
   }
 });
 
-test('new branches and directories use exactly one matching suffix and reject forged keys', async t => {
+gitTest('new branches and directories use exactly one matching suffix and reject forged keys', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { checkoutKey, worktreeBranch, preview, create, fixture } = c;
@@ -389,7 +442,7 @@ test('new branches and directories use exactly one matching suffix and reject fo
   assert.equal(path.basename(c.destination), worktreeBranch.replaceAll('/', '-'));
 });
 
-test('existing local branches resolve their own commit and create a worktree without touching the branch or main checkout', async t => {
+gitTest('existing local branches resolve their own commit and create a worktree without touching the branch or main checkout', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { directory, parent, file, fixture, call, create, checkoutKey } = c;
@@ -434,7 +487,7 @@ test('existing local branches resolve their own commit and create a worktree wit
   assert.equal(fixture('branch', '--show-current'), 'sample');
 });
 
-test('the selected worktree can be outside the project with a different admin ID and uncommitted changes', async t => {
+gitTest('the selected worktree can be outside the project with a different admin ID and uncommitted changes', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, directory, fixture, call, expected, checkoutKey } = c;
@@ -479,7 +532,7 @@ test('the selected worktree can be outside the project with a different admin ID
   await assert.rejects(fs.lstat(c.parent), { code: 'ENOENT' });
 });
 
-test('existing checkout verification rejects stale registrations, duplicate occupancy and cross-repository pointers', async t => {
+gitTest('existing checkout verification rejects stale registrations, duplicate occupancy and cross-repository pointers', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, directory, fixture, call, expected } = c;
@@ -505,7 +558,7 @@ test('existing checkout verification rejects stale registrations, duplicate occu
   assert.ok((await info()).ok);
 });
 
-test('an ignore file that does not cover the checkout is never written to, and none is made where Git tracks one', async t => {
+gitTest('an ignore file that does not cover the checkout is never written to, and none is made where Git tracks one', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { parent, ignore, create, fixture, checkoutKey, worktreeBranch, preview } = c;
@@ -525,7 +578,7 @@ test('an ignore file that does not cover the checkout is never written to, and n
   assert.equal((await create()).ok, true);
 });
 
-test('a project is taken by its own name only, not through a link and not by another way to it', async t => {
+gitTest('a project is taken by its own name only, not through a link and not by another way to it', async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, directory, call, expected } = c;
@@ -536,7 +589,7 @@ test('a project is taken by its own name only, not through a link and not by ano
 
 // ---- Windows ----
 
-test('on Windows a project has two spellings, and a checkout works from either', onWindows, async t => {
+gitTest('on Windows a project has two spellings, and a checkout works from either', onWindows, async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { directory, expected, call, create, destination, worktreeBranch } = c;
@@ -553,7 +606,7 @@ test('on Windows a project has two spellings, and a checkout works from either',
   assert.equal((await c.preview('console/null-9876ac', '9876ac')).ok, true);
 });
 
-test('on Windows a worktree is known by its records, however the paths in them are spelled', onWindows, async t => {
+gitTest('on Windows a worktree is known by its records, however the paths in them are spelled', onWindows, async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, directory, fixture, expected, call, create, destination, worktreeBranch: branch } = c, admin = path.join(directory, '.git', 'worktrees', path.basename(destination));
@@ -575,7 +628,7 @@ test('on Windows a worktree is known by its records, however the paths in them a
   assert.deepEqual(await create(next), { ...expected, branch: next.worktreeBranch });
 });
 
-test('on Windows the owner\'s line endings make no folder look changed, and a new checkout has them', onWindows, async t => {
+gitTest('on Windows the owner\'s line endings make no folder look changed, and a new checkout has them', onWindows, async t => {
   // Git as the owner has it: the installer turns this on for the whole computer.
   const c = await checkoutFixture(t, { GIT_CONFIG_NOSYSTEM: '0' });
   if (!c) return;
@@ -598,7 +651,7 @@ test('on Windows the owner\'s line endings make no folder look changed, and a ne
   assert.equal(fixture('-C', destination, 'status', '--porcelain'), '');
 });
 
-test('on Windows a folder of another account is read once its owner has called it safe', onWindows, async t => {
+gitTest('on Windows a folder of another account is read once its owner has called it safe', onWindows, async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
   const { tmp, directory, call, expected } = c;

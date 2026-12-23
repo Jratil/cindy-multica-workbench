@@ -379,19 +379,18 @@ async function createWorktree({ directory, checkoutKey, head, base, worktreeBran
     const scope = await checkoutScope(project, destination, id, worktreeBranch, existing);
     if (!scope || !await prepareDestination(project, site, destination)) return failed;
     const args = existing ? ['--no-guess-remote', '--no-checkout', destination, worktreeBranch] :
-      ['--no-track', '-b', worktreeBranch, destination, head];
+      ['--no-track', '--no-checkout', '-b', worktreeBranch, destination, head];
     const { stderr } = await run(project, ['worktree', 'add', '--quiet', ...args], scope);
     if (stderr || !await site.intact() || !await ignored(project, id)) return failed;
     const linked = await gitDirectory(destination);
     if (!linked || !system.same(linked.dir, scope.files.ADMIN) || !system.same(linked.common, project.repo.common)) return failed;
-    if (existing) {
-      // A usual checkout would lock the branch. The empty worktree is filled from the commit, which needs no ref.
-      const initial = await fs.readdir(destination);
-      if (initial.length !== 1 || initial[0] !== '.git' || !await absent(path.join(linked.dir, 'index')) ||
-          (await readReference(path.join(linked.dir, 'HEAD'), true)).trim() !== 'ref: refs/heads/' + worktreeBranch) return failed;
-      const checkout = await run(project, ['-C', destination, 'read-tree', '-m', '-u', head], scope);
-      if (checkout.stderr || !await site.intact()) return failed;
-    }
+    // A usual checkout would lock the branch, and with a recent Git the file of all packed ones as well. So the worktree is
+    // made empty and then filled from the commit, which needs no ref: by now none may be written any more.
+    const initial = await fs.readdir(destination);
+    if (initial.length !== 1 || initial[0] !== '.git' || !await absent(path.join(linked.dir, 'index')) ||
+        (await readReference(path.join(linked.dir, 'HEAD'), true)).trim() !== 'ref: refs/heads/' + worktreeBranch) return failed;
+    const checkout = await run(project, ['-C', destination, 'read-tree', '-m', '-u', head], { ...scope, existing: true });
+    if (checkout.stderr || !await site.intact()) return failed;
     const original = await checkProject({ directory });
     if (!original.ok || original.head !== current.head || original.branch !== current.branch || original.clean !== current.clean ||
         (await trackedEntries(project)).has('.worktrees/' + id.normalize().toLowerCase())) return failed;
