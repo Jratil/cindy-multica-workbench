@@ -556,9 +556,9 @@ test('on Windows a project has two spellings, and a checkout works from either',
 test('on Windows a worktree is known by its records, however the paths in them are spelled', onWindows, async t => {
   const c = await checkoutFixture(t);
   if (!c) return;
-  const { directory, expected, call, create, destination, worktreeBranch: branch } = c, admin = path.join(directory, '.git', 'worktrees', path.basename(destination));
+  const { tmp, directory, fixture, expected, call, create, destination, worktreeBranch: branch } = c, admin = path.join(directory, '.git', 'worktrees', path.basename(destination));
   assert.ok((await create({ directory: directory.toLowerCase() })).ok);
-  assert.ok((await fs.readFile(path.join(destination, '.git'), 'utf8')).endsWith(gitPath(admin) + '\n'), 'made below the folder as the disk has it');
+  assert.equal(await fs.readFile(path.join(admin, 'gitdir'), 'utf8'), gitPath(path.join(destination, '.git')) + '\n', 'made below the folder as the disk has it');
   // As from a shell that stands in a folder with letters of its own.
   const odd = (file) => gitPath(directory).toUpperCase() + gitPath(file).slice(directory.length) + '\n';
   await rewrite(path.join(destination, '.git'), 'gitdir: ' + odd(admin));
@@ -567,6 +567,13 @@ test('on Windows a worktree is known by its records, however the paths in them a
   assert.deepEqual(await call('multica/project', { directory: destination, linkedFrom: directory }), { ...expected, branch });
   assert.deepEqual(await call('multica/project', { directory, existingBranch: branch }), { ...expected, branch, worktreeDir: gitPath(destination) });
   assert.equal((await call('multica/project', { directory: destination, linkedFrom: destination })).ok, false);
+  // One outside of the project is a project of its own, and gets worktrees as well.
+  const outside = path.join(tmp, 'elsewhere'), record = path.join(directory, '.git', 'worktrees', 'elsewhere');
+  fixture('worktree', 'add', '-q', '-b', 'topic', outside);
+  await rewrite(path.join(outside, '.git'), 'gitdir: ' + odd(record));
+  await rewrite(path.join(record, 'gitdir'), gitPath(outside).toUpperCase() + '/.git\n');
+  const next = { directory: outside, base: 'topic', worktreeBranch: 'feature/next-9876ac', checkoutKey: '9876ac' };
+  assert.deepEqual(await create(next), { ...expected, branch: next.worktreeBranch });
 });
 
 test('on Windows the owner\'s line endings make no folder look changed, and a new checkout has them', onWindows, async t => {

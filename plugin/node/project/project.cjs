@@ -197,7 +197,7 @@ async function existingStatus(project, name, key) {
     const linked = await inspectProject(root);
     if (!linked || !system.same(linked.repo.common, project.repo.common) || !await safeDirectory(linked.repo.dir)) return unavailable();
     // Git may register a worktree under another name than that of its folder, so the references are read in both directions.
-    if (!system.same(linked.repo.dir, linked.repo.common)) {
+    if (linked.repo.dir !== linked.repo.common) {
       if (!await safeDirectory(path.dirname(linked.repo.dir)) ||
           !await readReference(path.join(root, '.git'), true) ||
           !await readReference(path.join(linked.repo.dir, 'gitdir'), true) ||
@@ -217,7 +217,7 @@ async function checkProject({ directory, worktreeBranch, checkoutKey, linkedFrom
     if (existingBranch !== undefined) return await existingStatus(project, existingBranch, checkoutKey);
     if (linkedFrom !== undefined) {
       const from = await inspectProject(linkedFrom);
-      if (!from || !system.same(from.repo.common, project.repo.common) || system.same(from.root, project.root) ||
+      if (!from || !system.same(from.repo.common, project.repo.common) || from.root === project.root ||
           !system.same(project.repo.dir, path.join(from.repo.common, 'worktrees', path.basename(directory)))) return unknown();
     }
     const id = checkoutKey === undefined ? '' : checkoutName(worktreeBranch, checkoutKey);
@@ -308,7 +308,7 @@ async function checkoutSite(project, directory, id = '') {
       return true;
     };
     await pin(project.repo.common);
-    if (!system.same(project.repo.dir, project.repo.common)) await pin(project.repo.dir);
+    if (project.repo.dir !== project.repo.common) await pin(project.repo.dir);
     for (const suffix of ['worktrees', 'refs', 'refs/heads', 'logs', 'logs/refs', 'logs/refs/heads']) {
       const dir = path.join(project.repo.common, suffix);
       if (!await absent(dir)) await pin(dir);

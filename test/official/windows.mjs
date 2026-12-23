@@ -83,11 +83,11 @@ dns.lookup = (name, ...rest) => lookup(name.endsWith('.example.test') ? '127.0.0
   }) };
 }
 
-// The notes of Windows, by the names of what they say: the connections of programs, and the names looked up, which are noted
-// `by` the very process that asks.
+// The notes of Windows, by the names of what they say, with the time of each: the connections of programs and the names looked
+// up. The number of a process says little, for Windows gives it to another one afterwards.
 function notes(log, events) {
   const rows = tool('wevtutil.exe', 'qe', log, '/f:xml', `/q:*[System[(${events.map((id) => 'EventID=' + id).join(' or ')})]]`).split('</Event>');
-  return rows.map((row) => ({ by: /<Execution ProcessID='(\d+)'/.exec(row)?.[1],
+  return rows.map((row) => ({ at: Date.parse(/<TimeCreated SystemTime='([^']+)'/.exec(row)?.[1]),
     ...Object.fromEntries([...row.matchAll(/<Data Name='(\w+)'>([^<]*)</g)].map(([, name, value]) => [name, value])) }));
 }
 const connections = () => notes('Security', [5156, 5157]).filter(({ Application }) => /\\multica\.exe$/i.test(Application));
@@ -154,19 +154,18 @@ test('a server other than the expected one is not reached', async () => {
 });
 
 test('Windows noted no other way out, and it does note one', async (t) => {
-  // Alone the CLI looks its server up itself and goes there. These notes are the last ones, so those of the worker's runs are in.
-  const alone = (address) => {
-    signIn(path.join(root, 'alone', '.multica'), address);
-    const { SystemRoot, TEMP, TMP } = process.env, USERPROFILE = path.join(root, 'alone');
-    return String(spawnSync(exe, ['auth', 'status'], { env: { SystemRoot, TEMP, TMP, USERPROFILE }, timeout: 5000, windowsHide: true }).pid);
-  };
-  const asks = alone('https://' + HOST), goes = alone('https://' + NOWHERE);
+  // Alone the CLI looks its server up itself, and goes there. Once this is noted, so is all that the worker ran before.
+  const from = Date.now(), { SystemRoot, TEMP, TMP } = process.env, USERPROFILE = path.join(root, 'alone');
+  for (const address of [HOST, NOWHERE]) {
+    signIn(path.join(USERPROFILE, '.multica'), 'https://' + address);
+    spawnSync(exe, ['auth', 'status'], { env: { SystemRoot, TEMP, TMP, USERPROFILE }, timeout: 5000, windowsHide: true });
+  }
   let rows = [];
-  for (const end = Date.now() + 30000; Date.now() < end && !rows.some((row) => row.ProcessID === goes); await new Promise((done) => setTimeout(done, 500))) rows = connections();
-  assert.deepEqual([...new Set(rows.filter((row) => row.ProcessID === goes).map((row) => row.DestAddress))], [NOWHERE]);
-  assert.deepEqual([...new Set(lookups().map(({ by, QueryName }) => by + ' ' + QueryName))], [asks + ' ' + HOST]);
-  const worked = rows.filter((row) => ![asks, goes].includes(row.ProcessID));
-  t.diagnostic(`${worked.length} connections of ${new Set(worked.map((row) => row.ProcessID)).size} commands to ${[...new Set(worked.map((row) => row.DestAddress))].join(', ')}`);
-  assert.ok(worked.length > 0, 'those to the gate are noted too');
-  assert.deepEqual(worked.filter((row) => row.DestAddress !== '127.0.0.1' || row.DestPort === String(port)), []);
+  for (const end = Date.now() + 30000; Date.now() < end && !rows.some((row) => row.DestAddress === NOWHERE); await new Promise((done) => setTimeout(done, 500))) rows = connections();
+  const who = (row) => (row.at < from ? 'the worker' : 'alone'), said = (list) => [...new Set(list)].sort();
+  assert.deepEqual(said(lookups().map((row) => who(row) + ': ' + row.QueryName)), ['alone: ' + HOST]);
+  assert.deepEqual(said(rows.map((row) => who(row) + ': ' + row.DestAddress)), ['alone: ' + NOWHERE, 'the worker: 127.0.0.1']);
+  const worked = rows.filter((row) => row.at < from);
+  t.diagnostic(`${worked.length} connections of the worker's commands, all to its gate`);
+  assert.equal(worked.filter((row) => row.DestPort === String(port)).length, 0, 'the board itself was only reached by the gate');
 });

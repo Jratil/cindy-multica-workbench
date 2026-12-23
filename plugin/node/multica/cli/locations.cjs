@@ -83,7 +83,7 @@ async function detectAddresses(plan, execute, now, enumerate = profiles) {
   if (!plan.configShow) return { candidates, partial: true };
   const listing = await enumerate(plan.profiles);
   let partial = listing.partial;
-  // Time for five that say nothing. The others are listed as not looked at.
+  // Time for five that do not answer. With more of them the list is not whole, and says so.
   const deadline = now() + 5 * limits.page;
   for (const profile of listing.names) {
     const remaining = deadline - now();
