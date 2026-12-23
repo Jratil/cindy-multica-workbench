@@ -1,10 +1,11 @@
-// The search of a page: a field in its top bar, or where the bar is narrow a button there that opens it in a box under the bar. The page
-// moves down for the box, so that it covers nothing, and a press beside it leaves it open: 「取消」, Escape and the button close it.
+// The search of a page: a field in its top bar, or where the bar is narrow a button there that opens it in a box. The box floats over the
+// top of the page and moves nothing there, and a press beside it leaves it open: 「取消」, Escape and the button close it. Only what was found
+// for the words makes room for it, where the list of them would begin under the box: inside that list, by `--find-room` on the page.
 import { findKeyName } from './keys.js';
 
 const GLASS = 'M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M10.5 10.5l3 3';
 const glass = `<svg class="mc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${GLASS}"/></svg>`;
-const GAP = 8; // px round the box
+const SIDE = 8, TOP = 6; // px from the edges of the page to the box
 
 /** Whether a key opens the search: ⌘F or Ctrl+F, and ⌘K or Ctrl+K. */
 export const findsKey = (ev) => (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && /^[fk]$/i.test(ev.key || '');
@@ -24,11 +25,12 @@ export class BarSearch {
   /**
    * `bar` has the markup above in it, `page` is what stands under the bar. `place()` names what is on show there, for the search of one page
    * does not go on on the next; `covered()` says whether something was opened from the list the words are for. Where there is room for one
-   * of the two only, the list is on show while somebody searches. `home()` takes the focus after it when nothing else can.
+   * of the two only, the list is on show while somebody searches. `list()` is what scrolls with the things found, null where the box does not
+   * reach them; its styles take the room. `home()` takes the focus after it when nothing else can.
    */
-  constructor({ bar, page, place = () => '', covered = () => false, home = () => page }) {
-    // `on`: it was opened and not closed since; `out`: the box is there; `from`: where the focus was before.
-    Object.assign(this, { bar, page, place, covered, home, on: false, out: false, from: null, at: '' });
+  constructor({ bar, page, place = () => '', covered = () => false, list = () => null, home = () => page }) {
+    // `on`: it was opened and not closed since; `out`: the box is there; `from`: where the focus was before; `room`: px left for the box.
+    Object.assign(this, { bar, page, place, covered, list, home, on: false, out: false, from: null, at: '', room: 0 });
   }
 
   get field() { return this.bar.querySelector('.mc-search-input'); }
@@ -92,14 +94,24 @@ export class BarSearch {
     bar.querySelector('.mc-find')?.setAttribute('aria-expanded', String(this.out));
     if (!this.out) return;
     const b = bar.getBoundingClientRect(), p = page.getBoundingClientRect();
-    for (const [name, px] of [['x', p.left - b.left + GAP], ['y', p.top - b.top + GAP], ['w', p.width - 2 * GAP]]) bar.style.setProperty(`--find-${name}`, `${Math.round(px)}px`);
+    for (const [name, px] of [['x', p.left - b.left + SIDE], ['y', p.top - b.top + TOP], ['w', p.width - 2 * SIDE]]) bar.style.setProperty(`--find-${name}`, `${Math.round(px)}px`);
+    // By its own height: while it comes in, it is not where it will be.
+    const list = field.value.trim() ? this.list() : null, end = p.top + TOP + bar.querySelector('.mc-find-box').offsetHeight;
+    this.keep(list ? Math.max(0, Math.ceil(end - list.getBoundingClientRect().top)) : 0);
   }
 
-  /** The box, with the room for it, and the list in front of what covers it. */
+  /** The box, and the list in front of what covers it. */
   show(out, front = false) {
     this.out = out;
     this.bar.classList.toggle('mc-find-out', out);
-    this.page.classList.toggle('mc-find-room', out);
     this.page.classList.toggle('mc-finding', front);
+    if (!out) this.keep(0);
+  }
+
+  /** The room at the top of the list, so that the first thing found is not under the box. */
+  keep(px) {
+    if (px === this.room) return;
+    this.room = px;
+    this.page.style.setProperty('--find-room', `${px}px`);
   }
 }

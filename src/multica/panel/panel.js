@@ -453,7 +453,7 @@ export class MulticaPanel {
     this.areas = new AreaPage(this, { icon, split });
     this.issueAreas = new IssueAreas(this, { button, actions, hint });
     this.parts = issueParts(this, { icon, split });
-    this.finder = new BarSearch({ bar, page: root, place: () => [this.page, this.page === 'area' && this.areas.key, this.cli?.view.tab, !!this.$('.mc-cover')].join(), covered: () => this.covered });
+    this.finder = new BarSearch({ bar, page: root, place: () => [this.page, this.page === 'area' && this.areas.key, this.cli?.view.tab, !!this.$('.mc-cover')].join(), covered: () => this.covered, list: () => [this.$('.mc-master .mc-scroll')].find((el) => el?.getClientRects().length) });
     // Dragging the list's edge: the width follows the pointer and is kept when it is let go.
     this.onSplitter = (ev) => {
       const handle = ev.target.closest?.('.mc-splitter');
@@ -2760,9 +2760,7 @@ export class MulticaPanel {
     this.clearInvalid();
     this.urls = [];
     this.watchEnd(false);
-    for (const el of this.content.querySelectorAll('[data-mc-scroll]')) {
-      if (el.getClientRects().length) this.scroll[el.dataset.mcScroll] = el.scrollTop;
-    }
+    this.keepScroll();
     if (focus === '.mc-detail .mc-title') {
       delete this.scroll[page === 'links' ? 'draft' : 'issue'];
       delete this.scroll.side;
@@ -2838,6 +2836,11 @@ export class MulticaPanel {
     }
   }
 
+  /** Notes how far everything on show is scrolled, for the next time it is drawn. */
+  keepScroll() {
+    for (const el of this.content.querySelectorAll('[data-mc-scroll]')) if (el.getClientRects().length) this.scroll[el.dataset.mcScroll] = el.scrollTop;
+  }
+
   // The panel's part of the window's one top bar: scope, search, new and the menu. What is as it was stays the element it
   // is, the search field above all: somebody may be composing a word in it.
   renderBar() {
@@ -2903,6 +2906,8 @@ export class MulticaPanel {
     if (finder.out && this.root.ownerDocument.activeElement === finder.field) return this.endSearch();
     this.closePop(false);
     if (!finder.field && ['links', 'settings'].includes(page) && this.active) this.act('issues');
+    // The list may come in front of what is open now, which is drawn anew behind it.
+    this.keepScroll();
     return finder.open();
   }
 
@@ -2911,7 +2916,10 @@ export class MulticaPanel {
     const { finder } = this, { field } = finder;
     if (!field || !(finder.out || (this.root.ownerDocument.activeElement === field && (finder.on || field.value)))) return false;
     if (field.value) this.act(this.bar.querySelector('.mc-query-clear').dataset.mc);
+    // What was drawn anew behind the list could not be scrolled there.
+    const behind = [...this.content.querySelectorAll('[data-mc-scroll]')].filter((el) => !el.getClientRects().length);
     finder.close();
+    for (const el of behind) if (el.getClientRects().length) el.scrollTop = this.scroll[el.dataset.mcScroll] || 0;
     return true;
   }
 
@@ -5514,9 +5522,15 @@ export class MulticaPanel {
   }
 
   // Beside the news the search finds any command, in the list. A command that covers the list makes way for what is found.
+  // What is found is looked at from its beginning, and after that the list where it was left: the two have places of their own.
   findCli(query) {
     const v = this.cli.view;
     Object.assign(v, { query, ...(this.cliCovers && { open: false }), ...(this.$('.cli-news') && { tab: 'commands' }) });
+    for (const key of ['cli-tree found', 'cli-features found']) {
+      const el = this.$(`[data-mc-scroll="${key}"]`);
+      if (el) el.scrollTop = 0;
+      delete this.scroll[key];
+    }
     return this.render('keep', false);
   }
 

@@ -152,7 +152,9 @@ test('a page the program searches for asks once Enter is pressed, with the words
   assert.deepEqual(said, [], 'nothing is asked while somebody types');
   await ui.key('Enter');
   assert.deepEqual([said, ui.rows(), ui.text('.ar-hl h3')], [['前端'], ['前端规范 写页面'], ['前端规范']]);
+  ui.panel.finder.list().scrollTop = 80;
   await ui.type('ar-query', '空');
+  assert.equal(ui.panel.finder.list().scrollTop, 80, 'what was found before stays as it is until then');
   await ui.key('Enter');
   assert.deepEqual([said, ui.text('.ar-main .mc-empty b')], [['前端', '空'], ['没有找到']]);
 });

@@ -397,6 +397,46 @@ test('a narrow window shows the list or the command, and gives the list back whe
   ui.panel.close();
 });
 
+test('the commands found begin at the first one, and afterwards the list is where it was left', async () => {
+  const ui = await mount(), top = () => ui.find('.cli-tree').scrollTop;
+  const search = (words) => { const el = ui.find('[data-field="cli-query"]'); el.focus(); el.select(); ui.put(el, words); };
+  await ui.open('issue');
+  for (const end of [() => search(''), () => ui.tap('[data-mc="cli-clear-query"]')]) {
+    ui.find('.cli-tree').scrollTop = 420;
+    search('issue');
+    assert.equal(top(), 0);
+    ui.find('.cli-tree').scrollTop = 70;
+    search('status');
+    assert.equal(top(), 0, 'other words, another beginning');
+    ui.find('.cli-tree').scrollTop = 30;
+    await end();
+    assert.equal(top(), 420);
+  }
+  ui.panel.close();
+});
+
+test('so do the features, also in a search that begins after one of the commands was looked at', async () => {
+  const features = [{ key: 'mine', group: 'read', ok: true, uses: ['issue list'], missing: [] }, { key: 'search', group: 'read', ok: true, uses: ['issue find'], missing: [] }];
+  const ui = await mount({ cliScan: scan({ features }) }), page = () => ui.find('.cli-feat');
+  const search = (words) => { const el = ui.find('[data-field="cli-query"]'); el.focus(); el.select(); ui.put(el, words); };
+  await ui.open();
+  await ui.tap('[data-mc="cli-tab"][data-tab="features"]');
+  page().scrollTop = 200;
+  search('issue');
+  assert.equal(page().scrollTop, 0);
+  page().scrollTop = 30;
+  search('');
+  assert.equal(page().scrollTop, 200);
+  search('issue');
+  page().scrollTop = 30;
+  await ui.tap('.cli-cmd');
+  await ui.tap('[data-mc="cli-tab"][data-tab="features"]');
+  assert.equal(page().scrollTop, 200, 'the search ended with it');
+  search('issue');
+  assert.equal(page().scrollTop, 0);
+  ui.panel.close();
+});
+
 test('in a narrow window the entry of the page leads from a command to the list, and another page and back to the command', async (t) => {
   const ui = narrow(await mount(), t);
   await ui.open('issue');

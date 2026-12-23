@@ -165,6 +165,24 @@ test('searched from a record, the list is on show where there is room for one of
   assert.deepEqual([...seen(), ui.names().length], [false, false, 4]);
 });
 
+test('what is found is looked at from its beginning, and afterwards the list is where it was left, with as many rows', async () => {
+  const ui = await open(), { book } = ui.panel.areas, list = () => ui.panel.finder.list(), seen = () => [list().scrollTop, book.most];
+  assert.ok(list() === ui.find('.mc-master .mc-scroll'), 'the box makes room in it');
+  const left = () => { list().scrollTop = 300; book.most = 180; };
+  for (const end of [() => ui.type('ar-query', ''), () => ui.tap('[data-mc="ar-clear-query"]'), () => ui.tap('[data-mc="find-end"]')]) {
+    left();
+    await ui.key('f', { meta: true });
+    assert.deepEqual(seen(), [300, 180], 'opened, nothing moves');
+    await ui.type('ar-query', '东西');
+    assert.deepEqual(seen(), [0, 60]);
+    list().scrollTop = 40;
+    await ui.type('ar-query', '东西 5');
+    assert.deepEqual(seen(), [0, 60], 'other words, another beginning');
+    await end();
+    assert.deepEqual([...seen(), book.query], [300, 180, '']);
+  }
+});
+
 test('the search looks at the name, the row, the note and what the filters know; a filter is one of the values there are', async () => {
   const ui = await open(), found = async (words) => { await ui.type('ar-query', words); return ui.names(); };
   assert.deepEqual([await found('东西 5'), await found('大'), await found('蓝色'), await found('抽屉')], [['东西 5'], ['东西 5'], ['东西 4'], ['东西 2']]);
@@ -211,10 +229,10 @@ test('of a long list 60 rows are drawn, the next ones as the last come near, and
   await ui.type('ar-query', '很多 24');
   assert.deepEqual([count(), ui.all('.ar-near').length], [11, 0]);
   await ui.type('ar-query', '');
-  assert.equal(count(), 60);
+  assert.equal(count(), 120, 'as many as before, so that it can be scrolled to where it was');
   ui.all('[data-mc="ar-row"]').at(-1).focus();
   await ui.key('ArrowDown');
-  assert.equal(count(), 120);
+  assert.equal(count(), 180);
   await ui.key('End');
   assert.deepEqual([count(), text(ui.doc.activeElement.querySelector('b'))], [254, '很多 249']);
 });

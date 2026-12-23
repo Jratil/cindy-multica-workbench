@@ -147,6 +147,29 @@ test('⌘F and Ctrl+F open the search over the issue one reads; closed, the issu
   assert.ok(!doc.listeners.some((x) => x.type === 'keydown'));
 });
 
+/** One column, as the styles have it in a narrow window: the list or what is open. What is hidden cannot be scrolled. */
+function oneColumn(ui, t) {
+  const proto = Object.getPrototypeOf(ui.root), shows = Object.getOwnPropertyDescriptor(proto, 'shows'), tops = new WeakMap();
+  const hidden = (el) => { const split = el.closest('.mc-split'); return !!split && !!el.closest(split.classList.contains('mc-selected') && !el.closest('.mc-finding') ? '.mc-master' : '.mc-detail'); };
+  Object.defineProperty(proto, 'shows', { configurable: true, get() { return shows.get.call(this) && !hidden(this); } });
+  Object.defineProperty(proto, 'scrollTop', { configurable: true, get() { return tops.get(this) || 0; }, set(v) { if (this.shows) tops.set(this, v); } });
+  t.after(() => { Object.defineProperty(proto, 'shows', shows); delete proto.scrollTop; });
+  return ui;
+}
+
+test('searched from an issue somebody was reading, it is there again at the same place, whatever was typed', async (t) => {
+  const ui = oneColumn(await open(t, program({ mine: [row(1), row(2, { title: '窗帘' })] })), t), { panel } = ui, issue = () => ui.find('[data-mc-scroll="issue"]');
+  await ui.tap('.mc-item');
+  for (const words of ['', '窗', '没有的']) {
+    issue().scrollTop = 40;
+    ui.press('f', { meta: true });
+    assert.deepEqual([issue().shows, panel.finder.list()?.shows], [false, true], 'the list is in front, and the box makes room there');
+    if (words) await ui.type(words);
+    await ui.tap('[data-mc="find-end"]');
+    assert.deepEqual([issue().shows, issue().scrollTop, panel.finder.list()], [true, 40, undefined], words);
+  }
+});
+
 test('beside an issue the search stands in the bar: Escape in it ends the search first, then leaves the issue', async (t) => {
   const ui = await open(t, program({ mine: [row(1), row(2, { title: '窗帘' })] })), { panel } = ui;
   Object.defineProperty(panel.finder, 'narrow', { value: false });

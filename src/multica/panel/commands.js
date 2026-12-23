@@ -388,7 +388,7 @@ function listHtml(scan, tree, v, t, top) {
   const again = t('重新扫描', 'Rescan');
   return `<div class="mc-list-head">${top}<p class="cli-hint">${esc(hintWords(t))}</p><p class="cli-legend"><span><i class="cli-dot"></i>${esc(t('这里在用', 'Used here'))}</span>` +
     `<span class="cli-change">${icon('pen')}${esc(t('会修改', 'Changes data'))}</span><span class="cli-blocked">${icon('ban')}${esc(t('不可运行', 'Not runnable'))}</span></p></div>` +
-    `<nav class="mc-scroll cli-tree" data-mc-scroll="cli-tree"${attr('aria-label', t('命令', 'Commands'))}>` +
+    `<nav class="mc-scroll cli-tree" data-mc-scroll="cli-tree${query && ' found'}"${attr('aria-label', t('命令', 'Commands'))}>` +
     `${out.join('') || `<p class="cli-none">${esc(query ? t('没有匹配的命令', 'No matching commands') : t('没有读到命令', 'No commands found'))}</p>`}</nav>` +
     `<div class="mc-listfoot"><button type="button" class="mc-ibtn mc-sm" data-mc="cli-rescan"${attr('aria-label', again)}${attr('title', again)}>${icon('refresh')}</button>` +
     `<span class="mc-stamp">${esc(scannedWords(scan, t))}</span><span class="mc-grow"></span><span class="mc-ws">${esc(programName(scan))}</span></div>`;
@@ -454,7 +454,7 @@ function featuresHtml(feats, tree, v, t) {
       `${attr('aria-label', f.ok ? t('可用', 'Available') : t('不可用', 'Unavailable'))}>${icon(f.ok ? 'tick' : 'cross')}</span><span>${esc(name)}</span><span class="cli-fcode">${code}</span></div>`);
   }
   const html = [...groups].map(([g, rows]) => `<section class="cli-fg"><h3>${esc(t(...FEATURE_GROUPS[g]))}</h3>${rows.join('')}</section>`).join('');
-  return `<div class="cli-feat" data-mc-scroll="cli-features">${html ? `<div class="cli-cols">${html}</div>` :
+  return `<div class="cli-feat" data-mc-scroll="cli-features${words.length ? ' found' : ''}">${html ? `<div class="cli-cols">${html}</div>` :
     `<p class="cli-none">${esc(t('没有匹配的功能', 'No matching features'))}</p>`}</div>`;
 }
 

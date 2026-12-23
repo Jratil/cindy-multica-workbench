@@ -984,10 +984,11 @@ export class AreaPage {
         delete book.filters[name];
         return this.paint(`[data-mc="ar-filter"][data-key="${name}"]`);
       case 'ar-clear-query':
-        book.query = '';
         if (view.asks) this.search('');
-        panel.renderBar();
-        return this.paint('[data-field="ar-query"]');
+        return this.seek('', () => {
+          panel.renderBar();
+          this.paint('[data-field="ar-query"]');
+        });
       case 'ar-refresh': return this.refresh();
       case 'ar-retry': return this.retry(name);
       case 'ar-new': return this.adds().length > 1 ? this.menu(this.adds(), el) : this.adds().length && this.perform(this.adds()[0], el);
@@ -1331,14 +1332,23 @@ export class AreaPage {
     this.redraw(f, focus);
   }
 
+  // Other words to search for, or none any more. What is found is looked at from its beginning, and after that the list where it was left.
+  seek(words, draw) {
+    const { panel, book } = this, list = [...panel.content.querySelectorAll('.mc-master .mc-scroll, .ar-flat .ar-main')].find((el) => el.getClientRects().length);
+    if (!book.query.trim()) book.left = { top: list?.scrollTop || 0, most: book.most };
+    const at = words.trim() ? { top: 0, most: ROWS } : book.left;
+    Object.assign(book, { query: words, most: at.most });
+    draw();
+    if (list && !this.view.asks) list.scrollTop = at.top;
+  }
+
   /** Something was typed or chosen in a field of this page. */
   typed(el, type) {
     const { panel, book } = this, { field } = el.dataset, f = this.formOf(el);
-    if (field === 'ar-query' && type !== 'change') {
-      Object.assign(book, { query: el.value, most: ROWS });
+    if (field === 'ar-query' && type !== 'change') return this.seek(el.value, () => {
       panel.$('[data-mc="ar-clear-query"]').hidden = !el.value;
-      return this.view.asks ? undefined : this.paint();
-    }
+      if (!this.view.asks) this.paint();
+    });
     if (!f) return;
     if (panel.invalidField?.field === el) panel.clearInvalid();
     if (field.startsWith('ar-t-')) return type === 'change' ? undefined : this.turn(f, field.slice(5), el, el.value);

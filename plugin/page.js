@@ -672,7 +672,7 @@ return {findKeyName,sendKeyName,copyKeyName};
 const {findsKey,searchBar,BarSearch} = (function(){
 const GLASS = 'M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M10.5 10.5l3 3';
 const glass = `<svg class="mc-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${GLASS}"/></svg>`;
-const GAP = 8;
+const SIDE = 8,TOP = 6;
 const findsKey = (ev) => (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && /^[fk]$/i.test(ev.key || '');
 function searchBar({act,field,opens = 'find',ends = 'find-end',clears,label,clear,cancel}){
 return `<div class="mc-search"><button type="button" class="mc-ibtn mc-find" ${act}="${opens}" aria-expanded="false" aria-label="${label}" title="${label} (${findKeyName()})">${glass}</button>` +
@@ -681,8 +681,8 @@ return `<div class="mc-search"><button type="button" class="mc-ibtn mc-find" ${a
 `<button type="button" class="mc-btn mc-ghost mc-small mc-find-end" ${act}="${ends}" title="Esc">${cancel}</button></div></div>`;
 }
 class BarSearch {
-constructor({bar,page,place = () => '',covered = () => false,home = () => page}){
-Object.assign(this,{bar,page,place,covered,home,on:false,out:false,from:null,at:''});
+constructor({bar,page,place = () => '',covered = () => false,list = () => null,home = () => page}){
+Object.assign(this,{bar,page,place,covered,list,home,on:false,out:false,from:null,at:'',room:0});
 }
 get field(){return this.bar.querySelector('.mc-search-input');}
 get narrow(){return !!this.bar.querySelector('.mc-find')?.getClientRects().length;}
@@ -732,13 +732,20 @@ this.show(!!field && (this.on || (!!field.value && !covered)) && this.narrow,thi
 bar.querySelector('.mc-find')?.setAttribute('aria-expanded',String(this.out));
 if(!this.out) return;
 const b = bar.getBoundingClientRect(),p = page.getBoundingClientRect();
-for(const [name,px] of [['x',p.left - b.left + GAP],['y',p.top - b.top + GAP],['w',p.width - 2 * GAP]]) bar.style.setProperty(`--find-${name}`,`${Math.round(px)}px`);
+for(const [name,px] of [['x',p.left - b.left + SIDE],['y',p.top - b.top + TOP],['w',p.width - 2 * SIDE]]) bar.style.setProperty(`--find-${name}`,`${Math.round(px)}px`);
+const list = field.value.trim() ? this.list() : null,end = p.top + TOP + bar.querySelector('.mc-find-box').offsetHeight;
+this.keep(list ? Math.max(0,Math.ceil(end - list.getBoundingClientRect().top)) : 0);
 }
 show(out,front = false){
 this.out = out;
 this.bar.classList.toggle('mc-find-out',out);
-this.page.classList.toggle('mc-find-room',out);
 this.page.classList.toggle('mc-finding',front);
+if(!out) this.keep(0);
+}
+keep(px){
+if(px === this.room) return;
+this.room = px;
+this.page.style.setProperty('--find-room',`${px}px`);
 }
 }
 return {findsKey,searchBar,BarSearch};
@@ -2023,7 +2030,7 @@ top.forEach(visit);
 const again = t('重新扫描','Rescan');
 return `<div class="mc-list-head">${top}<p class="cli-hint">${esc(hintWords(t))}</p><p class="cli-legend"><span><i class="cli-dot"></i>${esc(t('这里在用','Used here'))}</span>` +
 `<span class="cli-change">${icon('pen')}${esc(t('会修改','Changes data'))}</span><span class="cli-blocked">${icon('ban')}${esc(t('不可运行','Not runnable'))}</span></p></div>` +
-`<nav class="mc-scroll cli-tree" data-mc-scroll="cli-tree"${attr('aria-label',t('命令','Commands'))}>` +
+`<nav class="mc-scroll cli-tree" data-mc-scroll="cli-tree${query && ' found'}"${attr('aria-label',t('命令','Commands'))}>` +
 `${out.join('') || `<p class="cli-none">${esc(query ? t('没有匹配的命令','No matching commands') : t('没有读到命令','No commands found'))}</p>`}</nav>` +
 `<div class="mc-listfoot"><button type="button" class="mc-ibtn mc-sm" data-mc="cli-rescan"${attr('aria-label',again)}${attr('title',again)}>${icon('refresh')}</button>` +
 `<span class="mc-stamp">${esc(scannedWords(scan,t))}</span><span class="mc-grow"></span><span class="mc-ws">${esc(programName(scan))}</span></div>`;
@@ -2077,7 +2084,7 @@ groups.get(f.group).push(`<div class="cli-frow${f.ok ? '' : ' cli-off'}"><span c
 `${attr('aria-label',f.ok ? t('可用','Available') : t('不可用','Unavailable'))}>${icon(f.ok ? 'tick' : 'cross')}</span><span>${esc(name)}</span><span class="cli-fcode">${code}</span></div>`);
 }
 const html = [...groups].map(([g,rows]) => `<section class="cli-fg"><h3>${esc(t(...FEATURE_GROUPS[g]))}</h3>${rows.join('')}</section>`).join('');
-return `<div class="cli-feat" data-mc-scroll="cli-features">${html ? `<div class="cli-cols">${html}</div>` :
+return `<div class="cli-feat" data-mc-scroll="cli-features${words.length ? ' found' : ''}">${html ? `<div class="cli-cols">${html}</div>` :
 `<p class="cli-none">${esc(t('没有匹配的功能','No matching features'))}</p>`}</div>`;
 }
 function updated({installed},{from,to},t){
@@ -5850,10 +5857,11 @@ case 'ar-unfilter':
 delete book.filters[name];
 return this.paint(`[data-mc="ar-filter"][data-key="${name}"]`);
 case 'ar-clear-query':
-book.query = '';
 if(view.asks) this.search('');
+return this.seek('',() => {
 panel.renderBar();
-return this.paint('[data-field="ar-query"]');
+this.paint('[data-field="ar-query"]');
+});
 case 'ar-refresh':return this.refresh();
 case 'ar-retry':return this.retry(name);
 case 'ar-new':return this.adds().length > 1 ? this.menu(this.adds(),el) : this.adds().length && this.perform(this.adds()[0],el);
@@ -6134,13 +6142,20 @@ f.values[name] = value;
 f.dirty = this.changed(f);
 this.redraw(f,focus);
 }
+seek(words,draw){
+const {panel,book} = this,list = [...panel.content.querySelectorAll('.mc-master .mc-scroll, .ar-flat .ar-main')].find((el) => el.getClientRects().length);
+if(!book.query.trim()) book.left = {top:list?.scrollTop || 0,most:book.most};
+const at = words.trim() ? {top:0,most:ROWS} : book.left;
+Object.assign(book,{query:words,most:at.most});
+draw();
+if(list && !this.view.asks) list.scrollTop = at.top;
+}
 typed(el,type){
 const {panel,book} = this,{field} = el.dataset,f = this.formOf(el);
-if(field === 'ar-query' && type !== 'change'){
-Object.assign(book,{query:el.value,most:ROWS});
+if(field === 'ar-query' && type !== 'change') return this.seek(el.value,() => {
 panel.$('[data-mc="ar-clear-query"]').hidden = !el.value;
-return this.view.asks ? undefined : this.paint();
-}
+if(!this.view.asks) this.paint();
+});
 if(!f) return;
 if(panel.invalidField?.field === el) panel.clearInvalid();
 if(field.startsWith('ar-t-')) return type === 'change' ? undefined : this.turn(f,field.slice(5),el,el.value);
@@ -7037,7 +7052,7 @@ this.extensionIssue = new ExtensionIssue(this);
 this.areas = new AreaPage(this,{icon,split});
 this.issueAreas = new IssueAreas(this,{button,actions,hint});
 this.parts = issueParts(this,{icon,split});
-this.finder = new BarSearch({bar,page:root,place:() => [this.page,this.page === 'area' && this.areas.key,this.cli?.view.tab,!!this.$('.mc-cover')].join(),covered:() => this.covered});
+this.finder = new BarSearch({bar,page:root,place:() => [this.page,this.page === 'area' && this.areas.key,this.cli?.view.tab,!!this.$('.mc-cover')].join(),covered:() => this.covered,list:() => [this.$('.mc-master .mc-scroll')].find((el) => el?.getClientRects().length)});
 this.onSplitter = (ev) => {
 const handle = ev.target.closest?.('.mc-splitter');
 if(!handle || ev.button !== 0 || !this.root.contains(handle)) return;
@@ -9105,9 +9120,7 @@ this.closePop(false);
 this.clearInvalid();
 this.urls = [];
 this.watchEnd(false);
-for(const el of this.content.querySelectorAll('[data-mc-scroll]')){
-if(el.getClientRects().length) this.scroll[el.dataset.mcScroll] = el.scrollTop;
-}
+this.keepScroll();
 if(focus === '.mc-detail .mc-title'){
 delete this.scroll[page === 'links' ? 'draft' : 'issue'];
 delete this.scroll.side;
@@ -9178,6 +9191,9 @@ this.$('.mc-sheet') || this.$('.mc-intro') || this.$('.mc-empty');
 if(surface) playMotion(surface,[{opacity:.94},{opacity:1}],MOTION.panelPage,{owner:this.content});
 }
 }
+keepScroll(){
+for(const el of this.content.querySelectorAll('[data-mc-scroll]')) if(el.getClientRects().length) this.scroll[el.dataset.mcScroll] = el.scrollTop;
+}
 renderBar(){
 const {t,page,state,bar} = this;
 const doc = this.root.ownerDocument,active = doc.activeElement;
@@ -9231,13 +9247,16 @@ if(this.webPrompt || this.$('.mc-cover')) return false;
 if(finder.out && this.root.ownerDocument.activeElement === finder.field) return this.endSearch();
 this.closePop(false);
 if(!finder.field && ['links','settings'].includes(page) && this.active) this.act('issues');
+this.keepScroll();
 return finder.open();
 }
 endSearch(){
 const {finder} = this,{field} = finder;
 if(!field || !(finder.out || (this.root.ownerDocument.activeElement === field && (finder.on || field.value)))) return false;
 if(field.value) this.act(this.bar.querySelector('.mc-query-clear').dataset.mc);
+const behind = [...this.content.querySelectorAll('[data-mc-scroll]')].filter((el) => !el.getClientRects().length);
 finder.close();
+for(const el of behind) if(el.getClientRects().length) el.scrollTop = this.scroll[el.dataset.mcScroll] || 0;
 return true;
 }
 empty(heading,sub = '',control = '',symbol = 'issues'){
@@ -11522,6 +11541,11 @@ return true;
 findCli(query){
 const v = this.cli.view;
 Object.assign(v,{query,...(this.cliCovers && {open:false}),...(this.$('.cli-news') && {tab:'commands'})});
+for(const key of ['cli-tree found','cli-features found']){
+const el = this.$(`[data-mc-scroll="${key}"]`);
+if(el) el.scrollTop = 0;
+delete this.scroll[key];
+}
 return this.render('keep',false);
 }
 toCliNeed(){

@@ -1,28 +1,36 @@
-// The search of a top bar: when its box is there, what it leaves in sight, and where the focus goes.
+// The search of a top bar: when its box is there, that it moves nothing and hides nothing that was found, and where the focus goes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openPage } from '../helpers/minidom.js';
 import { BarSearch, findsKey, searchBar } from '../../src/ui/searchbar.js';
 import { copyKeyName, findKeyName, sendKeyName } from '../../src/ui/keys.js';
+import { styles } from '../../scripts/build.mjs';
 
-/** A bar with a search over a page with one button. `wide`: the field stands in the bar. `at` and `covered` are what is on show. */
-function stage({ wide = false, search = true } = {}) {
+/**
+ * A bar with a search over a page with a list and one button. `wide`: the field stands in the bar. `at` and `covered` are what is on show,
+ * `list` is where the list begins, null when there is none.
+ */
+function stage({ wide = false, search = true, list = 58 } = {}) {
   const ui = openPage(), { doc } = ui, on = { at: 'list', covered: false, wide };
   const [bar, page] = ['header', 'div'].map((tag) => doc.createElement(tag));
   bar.innerHTML = search ? searchBar({ act: 'data-do', field: 'data-field="words" maxlength="9"', clears: 'empty', label: 'Find it', clear: 'Clear', cancel: 'Cancel' }) : '<b>none</b>';
-  page.innerHTML = '<button type="button" id="inside">Inside</button>';
+  page.innerHTML = '<ul></ul><button type="button" id="inside">Inside</button>';
   doc.body.append(bar, page);
-  const rects = { bar: { left: 60, top: 11, width: 300, height: 30 }, page: { left: 0, top: 52, width: 400, height: 600 } };
+  const rects = { bar: { left: 60, top: 11, width: 300, height: 30 }, page: { left: 0, top: 52, width: 400, height: 600 }, list: { top: list } };
   bar.getBoundingClientRect = () => rects.bar;
   page.getBoundingClientRect = () => rects.page;
-  const finder = new BarSearch({ bar, page, place: () => on.at, covered: () => on.covered });
+  page.children[0].getBoundingClientRect = () => rects.list;
+  if (search) Object.defineProperty(bar.querySelector('.mc-find-box'), 'offsetHeight', { value: 40 });
+  const finder = new BarSearch({ bar, page, place: () => on.at, covered: () => on.covered, list: () => (rects.list.top === null ? null : page.children[0]) });
   Object.defineProperty(finder, 'narrow', { get: () => !on.wide });
   const opener = bar.querySelector('.mc-find'), inside = page.querySelector('#inside');
-  /** What of it can be seen: the box, the room for it on the page, the list in front of what was opened, the button pressed. */
-  const seen = () => [bar.classList.contains('mc-find-out'), page.classList.contains('mc-find-room'), page.classList.contains('mc-finding'), opener.getAttribute('aria-expanded') === 'true'];
-  return { ...ui, on, bar, page, finder, opener, inside, seen, rects, at: () => doc.activeElement, place: () => ['x', 'y', 'w'].map((k) => bar.style[`--find-${k}`]) };
+  /** What of it can be seen: the box, the list in front of what was opened, the button pressed. */
+  const seen = () => [bar.classList.contains('mc-find-out'), page.classList.contains('mc-finding'), opener.getAttribute('aria-expanded') === 'true'];
+  /** What it did to the page: its classes, and the room for the box in the list. */
+  const touched = () => [page.className, page.style['--find-room']];
+  return { ...ui, on, bar, page, finder, opener, inside, seen, touched, rects, at: () => doc.activeElement, place: () => ['x', 'y', 'w'].map((k) => bar.style[`--find-${k}`]) };
 }
-const [SHUT, OUT] = [[false, false, false, false], [true, true, false, true]];
+const [SHUT, OUT] = [[false, false, false], [true, false, true]];
 
 test('⌘F and Ctrl+F open the search, ⌘K and Ctrl+K as well; nothing else does', () => {
   const key = (k, more) => findsKey({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...more });
@@ -40,21 +48,77 @@ test('its parts say what they do, in the attribute the page goes by', () => {
   assert.match(opener.getAttribute('title'), /^Find it \((⌘F|Ctrl\+F)\)$/);
 });
 
-test('in a narrow bar it opens in a box the width of the page, right under the bar, and the page makes room', () => {
+test('in a narrow bar it opens in a box over the top of the page, as wide as that, and does nothing to the page', () => {
   const o = stage(), { finder, seen } = o;
   finder.fit();
   assert.deepEqual(seen(), SHUT);
   o.inside.focus();
   assert.equal(finder.open(), true);
-  assert.deepEqual([seen(), o.at() === finder.field, o.place()], [OUT, true, ['-52px', '49px', '384px']]);
+  assert.deepEqual([seen(), o.at() === finder.field, o.place(), o.touched()], [OUT, true, ['-52px', '47px', '384px'], ['', undefined]]);
   o.rects.page.width = 460;
   finder.fit();
   assert.equal(o.place()[2], '444px');
   finder.close();
-  assert.deepEqual([seen(), o.at() === o.inside], [SHUT, true], 'the focus goes back to where it was');
+  assert.deepEqual([seen(), o.at() === o.inside, o.touched()], [SHUT, true, ['', undefined]], 'the focus goes back to where it was');
 });
 
-test('a wide bar has the field: no box, no room, and the focus goes back all the same', () => {
+test('what was found begins below the box: a list that starts under it leaves room, once there are words and only as long', () => {
+  const type = ({ finder }, words) => { finder.field.value = words; finder.typed(); }, room = (o) => o.page.style['--find-room'];
+  // The box ends 46 px below the top of the page, which is at 52.
+  for (const [top, px] of [[58, '40px'], [92, '6px'], [97.5, '1px'], [98, undefined], [131.5, undefined], [null, undefined]]) {
+    const o = stage({ list: top });
+    o.finder.open();
+    assert.equal(room(o), undefined, 'nothing moves before somebody types');
+    type(o, 'la');
+    assert.equal(room(o), px, String(top));
+  }
+  const o = stage(), { finder, on } = o;
+  finder.open();
+  type(o, ' ');
+  assert.equal(room(o), undefined, 'a blank is no word');
+  type(o, 'lamp');
+  type(o, '');
+  assert.equal(room(o), '0px', 'emptied, the list stands where it stood');
+  type(o, 'lamp');
+  o.rects.list.top = 131.5;
+  finder.fit();
+  assert.equal(room(o), '0px', 'another list, further down');
+  o.rects.list.top = 58;
+  finder.fit();
+  finder.close();
+  assert.equal(room(o), '40px', 'the words are still in it, and so is the box');
+  finder.field.value = '';
+  finder.close();
+  assert.deepEqual([room(o), finder.out], ['0px', false]);
+  type(o, 'lamp');
+  on.wide = true;
+  finder.fit();
+  assert.equal(room(o), '0px', 'in the bar the field covers nothing');
+  on.wide = false;
+  finder.fit();
+  assert.equal(room(o), '40px');
+  finder.stop();
+  assert.equal(room(o), '0px');
+});
+
+test('by its styles the box floats over the row of tabs and over nothing of the next one, and moves no part of the page', () => {
+  const rules = [...styles().replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+  const of = (selector, name) => rules.filter(([at]) => at === selector).map(([, body]) => new RegExp(`(?:^|[;\\s])${name}: ?([^;]+)`).exec(body)?.[1]).find(Boolean), px = (...at) => parseFloat(of(...at));
+  assert.equal(of('.mc-find-out .mc-find-box', 'position'), 'absolute');
+  // What the search says on the page itself only chooses between the list and what is open.
+  const touched = rules.filter(([selector]) => /\.mc-find(?:ing|-room)\b/.test(selector)).map(([, body]) => body.trim().replace(/;$/, ''));
+  assert.deepEqual(touched, ['display: none']);
+  // The room is inside what scrolls, and keeps a row clear of the box that comes into sight by keyboard.
+  const roomy = rules.filter(([, body]) => body.includes('--find-room'));
+  assert.deepEqual(roomy.map(([selector]) => selector), ['.mc-master > .mc-scroll']);
+  assert.deepEqual([of('.mc-master > .mc-scroll', 'padding-top'), of('.mc-master > .mc-scroll', 'scroll-padding-top')], ['var(--find-room, 0px)', 'calc(12px + var(--find-room, 0px))']);
+  // 6 px below the bar begins the box; the tabs are one line of 13 px text with their padding, twice.
+  const box = [6, 6 + 2 * px('.mc-find-out .mc-find-box', 'padding') + px('.mc-find-out .mc-find-field', 'height')], tabs = px('.mc-list-head', 'padding');
+  const under = tabs + 13 * 1.5 + 2 * px('.mc-seg button', 'padding') + 2 * px('.mc-seg', 'padding');
+  assert.ok(box[0] < tabs && box[1] > under && box[1] < under + px('.mc-list-head', 'gap'), `the box ${box.join('–')}, the tabs ${tabs}–${under}`);
+});
+
+test('a wide bar has the field: no box, and the focus goes back all the same', () => {
   const o = stage({ wide: true });
   o.inside.focus();
   o.finder.field.value = 'ab';
@@ -116,7 +180,7 @@ test('searching from something that stands over the list shows the list; closing
   const o = stage(), { finder, seen, on } = o;
   on.covered = true;
   finder.open();
-  assert.deepEqual(seen(), [true, true, true, true]);
+  assert.deepEqual(seen(), [true, true, true]);
   finder.close();
   assert.deepEqual(seen(), SHUT);
   // In a wide bar over a page with room for one of the two: from the first letter on.
@@ -125,7 +189,7 @@ test('searching from something that stands over the list shows the list; closing
   assert.deepEqual(seen(), SHUT);
   finder.field.value = 'l';
   finder.typed();
-  assert.deepEqual(seen(), [false, false, true, false]);
+  assert.deepEqual(seen(), [false, true, false]);
 });
 
 test('the search of one page does not go on on the next, and a page without one has none', () => {
